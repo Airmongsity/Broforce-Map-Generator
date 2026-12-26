@@ -1,0 +1,51 @@
+#tabs:has(#hillTab:not([hidden])) button{font-size:15px;gap:4px}
+#tabs:has(#hillTab:not([hidden])) i{display:none}
+#hillPanel{padding:var(--pad);overflow:auto;min-height:0;flex:1;font-size:14px}
+#hillPanel p,#depthRow,#frameInfo{line-height:1.5;color:#cbd2dc;font-size:14px;margin:9px 0}
+#depthRow{justify-content:space-between}
+#hillPanel h2{margin:14px 0 7px}
+#hillTitle,#walkTable b,#camera,#depthWatch,#lensTitle{color:var(--gold)}
+#hillTitle{font-size:18px}
+#hillPanel button,#hillViews button,#depthWatch,#tracks button{height:34px;font-size:14px;padding:0 8px}
+#hillViews,#hillSwitch{gap:3px}
+#hillSwitch{margin-top:10px}
+#hillSwitch button,#locateLink{flex:1}
+#locateLink{width:100%}
+#walkTable{display:grid;grid-template-columns:auto 1fr 1fr;gap:5px;align-items:center;text-align:center}
+#walkTable b{font-size:13px}
+#walkTable span{font-size:13px;color:#d5dce7}
+#walkTable button{height:50px;flex-direction:column;gap:2px;font-size:16px}
+#walkTable small{color:#cfd4de;font-size:12px}
+#walkBars{display:grid;gap:4px}
+#walkBars button{justify-content:space-between}
+#walkBars span{height:10px;flex:1;background:linear-gradient(90deg,#fac450 var(--width),#1b1e26 var(--width))}
+#autoLinks{color:var(--gold);font-size:14px;white-space:nowrap;padding:0 8px}
+#camera{gap:3px}
+#lens{width:min(980px,96vw);max-height:96dvh;padding:16px}
+#tracks{margin:10px 0;flex-wrap:wrap}
+#tracks button{flex:1}
+#shot{display:block;width:100%;object-fit:contain;max-height:calc(96dvh - 208px);background:#0c111b;image-rendering:pixelated}
+#scrub{margin-top:8px}
+#frame{min-width:0;flex:1;accent-color:var(--gold);cursor:pointer}
+#samples #automatic{grid-column:1/-1;height:40px;flex-direction:row;align-items:center;justify-content:center;gap:9px}
+#samples #surfaceTiles{width:28px;height:28px;background:none}
+#samples #surfaceTiles img{display:none}
+#samples #surfaceTiles i{width:28px;height:28px;background:none}
+#structures{width:min(960px,calc(215dvh - 740px),94vw)}
+@media(max-width:1180px){
+ #foot #hillViews button{padding-inline:5px;font-size:13px}
+ #camera i{display:none}
+}
+@media(max-width:740px){
+ #hillViews{flex:1}
+ #hillViews button{flex:1}
+ #samples #automatic{height:38px}
+ #samples #automatic span{display:none}
+ #lens{padding:9px}
+ #tracks button{font-size:13px;padding-inline:5px}
+}
+@media(max-width:440px){
+ #camera{padding-inline:2px}
+ #foot #hillViews button{font-size:12px;padding-inline:3px}
+ #frameInfo{font-size:12px}
+}

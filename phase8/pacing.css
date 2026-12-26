@@ -1,0 +1,39 @@
+#tabs:has(#pacingTab:not([hidden])) button{font-size:15px;gap:4px}
+#tabs:has(#pacingTab:not([hidden])) i{display:none}
+#pacingPanel{padding:var(--pad);overflow:auto;min-height:0;font-size:14px;flex:1}
+#pacingPanel p{color:#c8cdd6;font-size:14px;line-height:1.55;margin-top:8px}
+#pacingPanel h2{margin:14px 0 7px}
+#pacingTitle{color:var(--gold);font-size:17px}
+#paceClear{font-size:13px;height:30px}
+#paceViews{gap:3px}
+#paceViews button{padding:0 8px;font-size:15px}
+#paceProfiles button{flex:1;padding:0 3px}
+#paceBars,#paceEvents,#paceRepairs{display:grid;gap:5px}
+#paceBars{margin-top:9px}
+#paceBars button,#paceEvents button{height:33px;justify-content:flex-start}
+#paceBars canvas{width:0;flex:1;height:17px;background:#101722}
+#paceBars button{font-size:17px;color:var(--gold)}
+#paceRepairs{grid-template-columns:repeat(2,minmax(0,1fr))}
+#paceRepairs button{padding-inline:4px;height:30px}
+.paceLegend{display:flex;justify-content:space-between;color:#ff7766;font-size:13px;margin-top:8px}
+.paceLegend b:nth-child(2){color:#ffd45e}
+.paceLegend b:nth-child(3){color:#78f0b0}
+#pacingPanel #paceDetail{color:#ffe4a5}
+@media(max-width:1130px){
+  #foot #paceViews button{padding:0 6px;font-size:14px}
+  #foot:has(#paceViews:not([hidden])) #edition{max-width:87px}
+}
+@media(max-width:960px){
+  #pacingPanel{overflow:visible}
+}
+@media(max-width:800px){
+  #foot #paceViews button{padding-inline:4px}
+}
+@media(max-width:580px){
+  #paceViews{flex:1}
+  #foot #paceViews button{font-size:13px}
+  #foot:has(#paceViews:not([hidden])) #edition{max-width:58px}
+}
+@media(max-width:380px){
+  #foot #paceViews button{font-size:12px;padding:0 2px}
+}

@@ -1,0 +1,47 @@
+#tabs:has(#caveTab:not([hidden])) button{font-size:15px;gap:4px}
+#tabs:has(#caveTab:not([hidden])) i{display:none}
+#cavePanel{padding:var(--pad);overflow:auto;min-height:0;flex:1;font-size:14px}
+#cavePanel p{line-height:1.5;color:#cfd4de;font-size:14px;margin:8px 0}
+#cavePanel h2{margin:14px 0 7px}
+#caveTitle,#freeRoutes strong{color:var(--gold)}
+#caveTitle{font-size:17px}
+#cavePanel button,#caveViews button,#caveTools button{height:34px;font-size:14px;padding:0 8px}
+#cavePanel .row button:not(#caveClear){flex:1}
+#caveClear{height:30px}
+#compareCave,#caveTools{margin:8px 0}
+#caveViews,#laidRoute,#compareCave{gap:3px}
+#freeRoutes{display:grid;gap:4px}
+#freeRoutes button{justify-content:start}
+#freeRoutes span{margin-left:auto;color:#d5dce7}
+#freeRoutes strong{min-width:64px;text-align:right}
+#nodeList{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}
+#nodeList button{padding:0;height:30px;color:#ffe58b}
+#nodeList button:first-child{color:#83ff9d}
+#nodeList button:last-child{color:#ff8859}
+#nodeList button.missed:not(.on){color:#a0a2ac;background:#14191e}
+#nodeList button.missed:not(.on):before{opacity:.26}
+#draftWays:has([data-extra]:not([hidden])){gap:2px}
+#structures{width:min(960px,calc(218dvh - 580px),94vw)}
+#samples{grid-template-columns:repeat(3,minmax(0,1fr))}
+#samples #surfaceTiles{display:grid;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(2,1fr);gap:2px;background:#131820}
+#samples #surfaceTiles img{position:static;min-height:0;min-width:0;opacity:.66}
+#samples #surfaceTiles i{position:absolute;z-index:1;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:48px;height:48px;background:#101823;clip-path:var(--cut)}
+#samples #surfaceTiles svg{width:62%;height:62%;inset:19%}
+#editor:has(#caveTools:not([hidden])){width:min(96vw,max(560px,calc((94dvh - 286px) * var(--cols) / var(--rows) + 44px)),1460px)}
+#samples strong{margin:0}
+#samples button{gap:4px}
+@media(max-width:1160px){
+  #blueprint:has([data-extra]:not([hidden])) .pins{display:none}
+}
+@media(max-width:740px){
+  #samples{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #samples #surfaceTiles i{width:30px;height:30px}
+  #caveViews{flex:1}
+  #caveViews button{flex:1}
+}
+@media(max-width:520px){
+  #draftWays button{padding-inline:2px;font-size:11px}
+  #draftWays:has([data-extra]:not([hidden])){display:grid;grid-template-columns:repeat(3,1fr)}
+  #caveTools button{height:26px}
+
+}
