@@ -1,14 +1,39 @@
 """Stable workbench API. New planning strategies plug in here, not in the UI."""
 import datetime
+from collections import OrderedDict
+from copy import deepcopy
+from threading import Lock
 import json
 import os
 import secrets
+from contextlib import nullcontext
 from pathlib import Path
 
 import sys
-from . import themes,encounters,remix,canvas,mission
+from . import themes,encounters,remix,canvas,mission,structure
 map_options=canvas.OPTIONS
 desktop_mode=False
+_plans=OrderedDict()
+_plan_lock=Lock()
+
+def _key(seed,kind,theme,variant,mode,sketch):
+    return (root,structure.current_engine(),canvas.current(),seed,kind,theme,variant,mode,
+            None if sketch is None else tuple(tuple(p) for p in sketch))
+
+def _ready(args, plan):
+    # Only hand off complete generation decisions. File names, export checks
+    # and rendering always run for the new request. No entry for a remix.
+    if desktop_mode and structure.enabled():
+        payload=deepcopy(plan)
+        with _plan_lock:
+            k=_key(*args)
+            _plans[k]=payload
+            _plans.move_to_end(k)
+            if len(_plans)>2:_plans.popitem(last=False)
+
+def _take(*args):
+    if desktop_mode and structure.enabled():
+        with _plan_lock:return _plans.pop(_key(*args),None)
 from .themes import THEMES
 asset_root=Path(__file__).resolve().parents[1]/'phase11'
 root=asset_root
@@ -59,6 +84,10 @@ def section_group(folder):
                 span=(row.get('land',{}).get('crossing') or {}).get('span'),branches=m.get('branches'),
                 routes=hills.profiles(m['direct'],m.get('attack')))
         arch=row.get('land',{}).get('architecture',{})
+        if 'materials' in row.get('land',{}):
+            for view in e.values():
+                if isinstance(view,dict) and 'file' in view:
+                    view['structure']=row['land']['materials']
         if arch.get('span') or arch.get('trusses'):
             for view in list(e.values()):
                 if not isinstance(view,dict) or 'file' not in view:continue
@@ -126,6 +155,7 @@ def _surface_roster(d,ordinary):
 
 def surface_preview(seed,kind,theme,variant,mode,sketch):
     d=surface_plan(seed,kind,theme,variant,mode,sketch)
+    _ready((seed,kind,theme,variant,mode,sketch),d)
     items,_,_=_surface_roster(d,surface.forge.plan)
     data=surface.overview(seed,d['kind'],d['a'],d['p'])
     data.update(mission=mission.check(d['a'],d['p'],items,theme),routes=d['walks'],units=surface.legacy.markers(items))
@@ -134,7 +164,7 @@ def surface_preview(seed,kind,theme,variant,mode,sketch):
     return remix.remember(data,d['a'],theme,kind,sketch)
 
 def surface_save(folder,seed,count,kind,theme,variant,mode,sketch,emit):
-    data=(surface_plan(i,kind,theme,variant,mode,sketch,emit) for i in range(seed,seed+count))
+    data=(_take(i,kind,theme,variant,mode,sketch) or surface_plan(i,kind,theme,variant,mode,sketch,emit) for i in range(seed,seed+count))
     name=theme_options[theme]['label']+' · '+str(seed)+(f' – {seed+count-1}' if count>1 else '')+(f'  /  {variant}' if variant else '')
     group=surface.forge.save(folder,data,name,kind,sketch,emit,output_root=root,encounters=_surface_roster)
     return surface.adapt(group,root)
@@ -142,7 +172,9 @@ def surface_save(folder,seed,count,kind,theme,variant,mode,sketch,emit):
 def _architecture(theme):return 'truss'
 
 def section_preview(seed,kind,theme,variant,mode,sketch):
-    d,units,result,versions,_,entry=hills.plan(seed,theme,mode,variant,architecture=_architecture(theme))
+    prepared=hills.plan(seed,theme,mode,variant,architecture=_architecture(theme))
+    d,units,result,versions,_,entry=prepared
+    _ready((seed,kind,theme,variant,mode,sketch),prepared)
     index=int(bool(entry['link']))
     role,a=versions[index]
     s,t=entry['start'],entry['goal']
@@ -150,6 +182,7 @@ def section_preview(seed,kind,theme,variant,mode,sketch):
     data=hills.local.overview(seed,kind,a,dict(d['p'],routes=[result[role]]))
     data.update(mission=mission.check(a,d['p'],units,theme),actualWeather=canvas.resolve_weather(theme,d.get('environment')),routes=hills.profiles(result['direct'][index],shot),units=surface.legacy.markers(units))
     data['span']=(entry['land'].get('crossing') or {}).get('span')
+    if 'materials' in entry['land']:data['structure']=entry['land']['materials']
     if d['p'].get('trusses'):data['trusses']=d['p']['trusses']
     if d['p'].get('pairedSpan'):
         data.update(pairedSpan=data['span'],branches=hills.crossing_routes(d,units,hills.screen(d,units,a),data['span']))
@@ -158,7 +191,8 @@ def section_preview(seed,kind,theme,variant,mode,sketch):
 def section_save(folder,seed,count,kind,theme,variant,mode,sketch,emit):
     folder.mkdir(exist_ok=False,parents=True)
     brief=_architecture(theme)
-    rows=[hills.one(i,theme,folder,mode=mode,edition=variant,progress=emit,architecture=brief) for i in range(seed,seed+count)]
+    rows=[hills.one(i,theme,folder,mode=mode,edition=variant,progress=emit,architecture=brief,
+                    selected_only=desktop_mode,prepared=_take(i,kind,theme,variant,mode,sketch)) for i in range(seed,seed+count)]
     if emit:emit(dict(type='render'))
     hills.publish(folder,rows)
     series=dict(seed=seed,theme=theme,count=count,mode=mode,edition=variant)
@@ -167,11 +201,17 @@ def section_save(folder,seed,count,kind,theme,variant,mode,sketch,emit):
     return section_group(folder)
 
 def cave_preview(seed,kind,theme,variant,mode,sketch):
-    d,*_,data=depth.generate(seed,sketch,variant,mode,theme=theme)
-    return remix.remember(data,d['a'],theme,kind,sketch)
+    prepared=depth.generate(seed,sketch,variant,mode,theme=theme)
+    d,units,_,decorated,extra,windows,data=prepared
+    _ready((seed,kind,theme,variant,mode,sketch),prepared)
+    # The shelf selects the parallax variant when available. A preview ticket
+    # must commit to that same background and the objects behind its windows.
+    anchors=[o for o in units+(extra if windows else []) if o['type'] in depth.HIDE]
+    return remix.remember(data,decorated if windows else d['a'],theme,kind,sketch,anchors=anchors)
 
 def cave_save(folder,seed,count,kind,theme,variant,mode,sketch,emit):
-    depth.save(folder,seed,count,sketch,variant,mode,emit,theme=theme)
+    depth.save(folder,seed,count,sketch,variant,mode,emit,theme=theme,selected_only=desktop_mode,
+               prepared=lambda i:_take(i,kind,theme,variant,mode,sketch))
     return depth.group(root,folder)
 
 # A single registry handles previews and exports. File codecs for historical
@@ -186,7 +226,7 @@ def strategy(kind,theme,sketch):
     return PLANNERS[kind]
 
 def preview(seed,kind,theme,variant,mode,sketch=None,*,source=None,width=100,height=60,weather='auto'):
-    with canvas.request(width,height,weather) as spec:
+    with canvas.request(width,height,weather) as spec, (structure.session() if source is None else nullcontext()):
         validate(sketch)
         plan,_=strategy(kind,theme,sketch)
         data=remix.build(source,seed,kind,theme,variant,mode,sketch) if source is not None else plan(seed,kind,theme,variant,mode,sketch)
@@ -198,7 +238,7 @@ def preview(seed,kind,theme,variant,mode,sketch=None,*,source=None,width=100,hei
         return data
 
 def create(seed,count,kind,theme,variant,mode,sketch=None,emit=None,*,source=None,width=100,height=60,weather='auto'):
-    with canvas.request(width,height,weather) as spec:
+    with canvas.request(width,height,weather) as spec, (structure.session() if source is None else nullcontext()):
         validate(sketch)
         def progress(event):
             if event.get('type') in ('ready','preview'):event.update(spec.describe())

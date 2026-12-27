@@ -20,9 +20,17 @@ $python = ".\.venv\Scripts\python.exe"
 & $python -B -X utf8 desktop/build.py --pack
 ~~~
 
-The compiler creates desktop/stage/BroGen.exe, its companion files and the offline runtime. The ZIP and its SHA-256 file appear in desktop/. Extract the ZIP into a writable directory for testing. Leave the build staging directory free of maps and local settings. Use a fresh checkout if a previous build contains unexpected files.
+The build copies only the required ONNX Runtime CPU bindings and notices from the pinned wheel. The compiler creates desktop/stage/BroGen.exe, its companion files and the offline runtime. The ZIP and its SHA-256 file appear in desktop/. Extract the ZIP into a writable directory for testing. Leave the build staging directory free of maps and local settings. Use a fresh checkout if a previous build contains unexpected files.
 
 [app-files.txt](app-files.txt) lists the shared application files. Add any new runtime modules there. The builder checks the wheel file hashes and includes dependency licenses. Debug helpers, local preferences, Levels contents and the research corpus are excluded. Do not use Python's -O mode because it disables checks.
+
+## Verify the portable archive
+
+Run this check on a trusted build. The script verifies the full manifest, unpacks to a temporary folder and runs the bundled Python with a clean environment. It generates the eight-point City example, checks the exported BFC, then changes the object layout and compares both terrain layers.
+
+~~~powershell
+& $python -I -B -X utf8 desktop/verify_package.py desktop/BroGen-Structure-0.3.0-rc.1-win-x64.zip
+~~~
 
 ## Quick check
 

@@ -8,10 +8,10 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyTitle("BroGen")]
-[assembly: System.Reflection.AssemblyProduct("BroGen")]
-[assembly: System.Reflection.AssemblyVersion("0.2.0.4")]
-[assembly: System.Reflection.AssemblyInformationalVersion("0.2.0-rc.4")]
+[assembly: System.Reflection.AssemblyTitle("BroGen Structure 0.3.0 RC1")]
+[assembly: System.Reflection.AssemblyProduct("BroGen Structure 0.3.0 RC1")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.1")]
+[assembly: System.Reflection.AssemblyInformationalVersion("Structure 0.3.0 RC1")]
 
 namespace BroGen {
     static class Program {
@@ -26,7 +26,7 @@ namespace BroGen {
     public class Studio : Form {
         readonly string home = AppDomain.CurrentDomain.BaseDirectory;
         readonly string data = Path.Combine(Environment.GetFolderPath(
-            Environment.SpecialFolder.LocalApplicationData), "BroGen");
+            Environment.SpecialFolder.LocalApplicationData), "BroGen-Structure");
         protected readonly WebView2 view = new WebView2();
         protected readonly Process engine = new Process();
         readonly Label notice = new Label();
@@ -36,7 +36,7 @@ namespace BroGen {
         FileStream instance;
 
         public Studio() {
-            Text = "BroGen   ·   Broforce 地图生成器    0.2.0 RC4";
+            Text = "BroGen   ·   Broforce 地图生成器    Structure 0.3.0 RC1";
             Icon = Icon.ExtractAssociatedIcon(Path.Combine(home, "BroGen.exe"));
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(880, 610);
@@ -71,8 +71,8 @@ namespace BroGen {
         }
 
         async Task StartEngine() {
-            string workspace = LocalPath("workspace", Environment.GetEnvironmentVariable("BROGEN_WORKSPACE") ?? Path.Combine(data, "workspace"));
-            string renderer = LocalPath("renderer", Environment.GetEnvironmentVariable("BFC_RENDER_DIR"));
+            string workspace = LocalPath("workspace", Path.Combine(data, "workspace"));
+            string renderer = LocalPath("renderer", null);
             var p = new ProcessStartInfo(Path.Combine(home, "runtime", "python.exe"),
                 "-I -B -X utf8 -u desktop.py");
             p.WorkingDirectory = Path.Combine(home, "app");
@@ -81,10 +81,12 @@ namespace BroGen {
             p.RedirectStandardOutput = p.RedirectStandardError = p.RedirectStandardInput = true;
             p.StandardErrorEncoding = p.StandardOutputEncoding = Encoding.UTF8;
             p.EnvironmentVariables["BROGEN_WORKSPACE"] = workspace;
+            p.EnvironmentVariables["BROGEN_STRUCTURE"] = "cpu";
+            p.EnvironmentVariables.Remove("BFC_RENDER_DIR");
             if (!String.IsNullOrEmpty(renderer)) {
                 foreach (string file in new [] { ".bfc-runtime", "bfcrender.py", "bfc.py", @"runtime\Broforce_beta.exe" })
                     if (!File.Exists(Path.Combine(renderer, file)))
-                        throw new IOException("完整渲染器配置无效，请检查 renderer.path 或 BFC_RENDER_DIR。\n" + renderer);
+                        throw new IOException("完整渲染器配置无效，请检查 renderer.path。\n" + renderer);
                 p.EnvironmentVariables["BFC_RENDER_DIR"] = renderer;
             }
             engine.StartInfo = p;

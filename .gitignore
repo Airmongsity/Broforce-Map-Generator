@@ -20,3 +20,5 @@ Thumbs.db
 /Levels/
 *.path
 *.pdb
+/phase11/index/
+!docs/city-729049470.png

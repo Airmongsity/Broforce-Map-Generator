@@ -26,7 +26,10 @@ def cells(o):
     # Reserved visual space for themed furniture, not movement collision.
     if 'scenerySpan' in o:
         l,r,h=o['scenerySpan']
-        return [(u,b) for u in range(x-l,x+r+1) for b in range(y,y+h)]
+        y-=o.get('sceneryRise',0)
+        base,feet=o.get('sceneryFoot',(0,0))
+        return [(u,b) for u in range(x-l,x+r+1) for b in range(y,y+h)
+                if b>=y+base or abs(u-x)<=feet]
     if k=='Cage':y-=1
     l,r,h={'MookDoor':(1,1,3),'WallOfGuns':(0,1,3),'Cage':(0,1,2),
          'CheckPoint':(0,0,3),'PureEvil':(0,0,2),'Crate':(0,1,2 if v==0 else 1),'AmmoCrate':(0,0,1),
@@ -60,8 +63,65 @@ def overview(seed,kind,a,p):
     f=a[0]
     masks=np.select([np.isin(f,[0,56]),np.isin(f,[4,51,55,60,79]),
                      np.isin(f,[1,7,61,64,74]),np.isin(f,[2,6,9,54,73])],[0,2,3,4],default=1)
-    return dict(type='preview',seed=seed,kind=kind,design=p['routes'],start=p['start'],goal=p['goal'],
+    result=dict(type='preview',seed=seed,kind=kind,design=p['routes'],start=p['start'],goal=p['goal'],
                 cells=(masks+48).astype('uint8').tobytes().decode('ascii'))
+    if 'structure' in p:result['structure']=p['structure']
+    return result
+
+def _surface_constraints(a,p,paths,theme):
+    """Lock original steps, decks, shafts and bidirectional gap crossings."""
+    from itertools import pairwise
+    from brogen.mission import envelope
+
+    # A preset may list only the corners of a long floor. A sketch may also
+    # have an excavated descent that the independent solver can bypass.
+    fixed=near(~np.isin(a[0],(0,2,9,12,13,35)),1,1)
+    def keep(x,y):
+        fixed[max(0,y-1):y+2,x]=True
+    def segment(first,last):
+        x,y=first
+        u,v=last
+        n=max(abs(x-u),abs(y-v),1)
+        for i in range(n+1):
+            keep(x+round((u-x)*i/n),y+round((v-y)*i/n))
+    for route in p['routes']:
+        for first,last in pairwise(route['points']):segment(first,last)
+    for first,last in p.get('legs',[]):segment(first,last)
+    for x,y in envelope(a.shape,p['goal'],theme)[0]:fixed[y,x]=True
+    for gap in p['finish']['gaps']:
+        for x,y in gap['cut']:keep(x,y)
+        for route in gap['routes']:
+            for x,y in route['points']:keep(x,y)
+    for route in paths:
+        for x,y in route['points']:keep(x,y)
+    return fixed
+
+def surface_structure(a,p,paths,seed,theme,kind):
+    """Test one terrain proposal before any objects or placement fields exist."""
+    from brogen.structure import enabled,propose
+    from campaign import VOC
+    if not enabled():return a,p,paths
+
+    # Keep the design overlay separate from the independent route proofs.
+    fixed=_surface_constraints(a,p,paths,theme)
+    inputs=dict(p,_fixed=fixed,routes=[*p['routes'],*paths])
+    trial,info=propose(a.copy(),inputs,seed,theme,kind)
+    if info is None:return a,p,paths
+    if info['state']=='original':return a,dict(p,structure=info),paths
+
+    def reject(reason):
+        return a,dict(p,structure=dict(state='original',reason=reason)),paths
+    if trial.shape!=a.shape or trial.dtype!=a.dtype or trial.max()>=len(VOC):
+        return reject('露天地形候选的尺寸或地块编号无效')
+    if not np.array_equal(trial[:,fixed],a[:,fixed]):
+        return reject('露天地形候选改动了保留的通路或支撑')
+    required=[p['walk']] if 'walk' in p else []
+    if not check_paths(dict(p=p,paths=required),trial):
+        return reject('露天地形候选无法回放手绘路线或双向跨沟动作')
+    revised=find_paths(trial,p['start'],p['goal'])
+    if not revised or {r['profile'] for r in paths}-{r['profile'] for r in revised}:
+        return reject('露天地形候选缺少原图可行的移动方式')
+    return trial,dict(p,structure=info),revised
 
 def oldmap(seed,kind,theme,variant=0,mode='standard',sketch=None,emit=None,*,landscape=None):
     kind=choose(seed) if kind=='auto' else kind
@@ -74,6 +134,7 @@ def oldmap(seed,kind,theme,variant=0,mode='standard',sketch=None,emit=None,*,lan
     if sketch is None:
         if emit:emit(overview(seed,kind,raw,p))
         a,p,paths=finish(raw,p,layout_seed)
+        if landscape:a,p,paths=surface_structure(a,p,paths,seed,landscape,kind)
         placement=paths
     else:
         from sketch import carve

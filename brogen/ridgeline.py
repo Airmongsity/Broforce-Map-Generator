@@ -247,7 +247,7 @@ def choose(seed,theme,draft):
         a,s,t,d=trial
         info=d['architecture']
         span=info['span']
-        w=Walk(a)
+        w=Walk(a,grounded=True)
         paths=routes(w,s,t,span)
         if not all(paths.values()):continue
         live=w.search(s)[0]

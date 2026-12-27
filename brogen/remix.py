@@ -7,11 +7,12 @@ import numpy as np
 _drafts=OrderedDict()
 _FIELDS=('design','waypoints','legs','moves','windows')
 
-def remember(data,a,theme,kind,sketch):
+def remember(data,a,theme,kind,sketch,*,anchors=()):
     from . import backend as api
     info=api.plain(data)
     token=secrets.token_hex(16)
-    _drafts[token]=(dict(info,theme=theme,requested=kind,sketch=api.plain(sketch)),a.copy())
+    _drafts[token]=(dict(info,theme=theme,requested=kind,sketch=api.plain(sketch),
+                         _anchors=api.plain(list(anchors))),a.copy())
     if len(_drafts)>32:_drafts.popitem(last=False)
     return dict(info,ticket=token)
 
@@ -56,7 +57,7 @@ def resolve(source,seed,kind,theme,sketch):
         pair=_drafts.get(source['ticket'])
         if not pair:raise ValueError('原草稿已过期，请重新预览。')
         v,a=pair
-        anchors=[]
+        anchors=[dict(z) for z in v.get('_anchors',())]
     else:v,a,anchors=saved(source)
     # Drafts remember the menu choice. Files store the resolved structure.
     from studio import choose

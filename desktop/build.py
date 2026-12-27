@@ -11,7 +11,8 @@ HERE = Path(__file__).resolve().parent
 STAGE = HERE / "stage"
 SDK = Path(os.environ.get("WEBVIEW2_SDK",Path.home()/".nuget/packages/microsoft.web.webview2/1.0.3719.77"))
 CSC = Path(os.environ["WINDIR"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-VERSION = "BroGen-0.2.0-rc.4"
+VERSION = "BroGen-Structure-0.3.0-rc.1"
+FOLDER = "BroGen-Structure/"
 DLL = ["Microsoft.Web.WebView2."+s+".dll" for s in ("Core","WinForms")]
 OUT = HERE/(VERSION+"-win-x64.zip")
 
@@ -109,12 +110,12 @@ def pack():
     tmp=OUT.with_suffix(".building")
     sums=[]
     with zipfile.ZipFile(tmp,"w",zipfile.ZIP_DEFLATED,compresslevel=6) as z:
-        z.writestr("BroGen/Levels/",b"")
+        z.writestr(FOLDER+"Levels/",b"")
         for name,path in files.items():
             data=path.read_bytes()
-            z.writestr("BroGen/"+name,data)
+            z.writestr(FOLDER+name,data)
             sums.append(sha(data)+"  "+name+"\n")
-        z.writestr("BroGen/SHA256SUMS.txt","".join(sums))
+        z.writestr(FOLDER+"SHA256SUMS.txt","".join(sums))
     with zipfile.ZipFile(tmp) as z:
         assert z.testzip() is None and len(z.namelist())==len(files)+2
     tmp.replace(OUT)

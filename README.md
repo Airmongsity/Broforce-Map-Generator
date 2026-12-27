@@ -1,18 +1,38 @@
 # BroGen · Broforce Map Generator
 
-[下载 Windows x64 便携版](https://github.com/Airmongsity/Broforce-Map-Generator/releases/download/v0.2.0-rc.4/BroGen-0.2.0-rc.4-win-x64.zip) · [发行说明与校验文件](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.2.0-rc.4) · [桌面版构建](desktop/BUILD.md) · [MITNC-1.0](LICENSE)
+[下载结构模型版 · Windows x64](https://github.com/Airmongsity/Broforce-Map-Generator/releases/download/v0.3.0-rc.1/BroGen-Structure-0.3.0-rc.1-win-x64.zip) · [发行说明和 SHA-256](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.3.0-rc.1) · [旧版 PCG](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.2.0-rc.4) · [构建桌面版](desktop/BUILD.md) · [MITNC-1.0](LICENSE)
 
-Generate original Broforce levels locally. Choose a theme and seed, draw a route or use procedural layouts, inspect traversal options and export a single-level .bfc campaign. The Windows x64 app includes the offline generator and schematic preview. Extract the entire ZIP, launch BroGen.exe and find your campaigns in Levels next to the executable. The interface is in Chinese.
+**给一条路线，让 BroGen 围着它造一关。** 也可以只选种子，让程序安排路线。生成结果包含前景、背景、敌人和物件，保存为可以在游戏编辑器中继续修改的单关 `.bfc` 战役。
 
-## 本地 Broforce 地图生成器 · 0.2.0-rc.4
+Generate original Broforce maps offline from a seed or a hand-drawn route. Extract the Windows x64 ZIP, run `BroGen.exe`, and find your maps in the adjacent `Levels` folder. The app has a Chinese interface and includes the model weights, CPU runtime and schematic preview. The game and its artwork are not included.
 
-在同一个工作台生成地形、背景、物件和敌人。宽度 64–384 格，高度 40–256 格，默认 100 × 60。给定种子、主题和结构后可叠加查看规划路线和静态寻路结果。支持手绘路径、同图更换布置和导出单关 .bfc。生成不调用云端模型。
+## 试一条先下楼再折回地面的路线
 
-支持森林、丛林、沙漠、城市、地狱和燃烧丛林六个主题。随包提供离线结构预览。完整游戏画面需要另行配置 BfcRender。静态路线用于辅助制图，实机战斗、破坏后的通行和撤离仍需在游戏里测试。
+![城市 729049470 的离线预览。路线从左侧地表进入下层，经右侧建筑回到街道。](docs/city-729049470.png)
+
+这是 **0.3.0 RC1 结构模型版** 的实际离线预览。用城市主题、夜晚、100 × 60、随机地表、标准兵力、布置 0，锁定种子 `729049470`。点「画路线」，从左下角的零坐标起按顺序落点。
+
+```text
+(8,30) → (33,30) → (36,27) → (36,16) → (52,15) → (59,17) → (60,31) → (85,31)
+```
+
+这条线只给了八个落点。往下走时，梯子要穿过原来的楼板。往右走时，地下层需要从山体里让出空间。再爬回街面，出口要接上右边的楼。图里的滑索、楼层和屋顶都由生成器安排。你可以改动中间一个点重新生成，也可以选「同图换布置」保留前后景，只换兵力和物件。
+
+## 新版怎样生成地图
+
+1. **先为通行留出空间。** 程序把手绘折线或随机路线变成地形草图，安排落脚面、房间、梯口、山体和桥。相同横坐标可以有多层通路。宽山地图用[分段规划](brogen/structural/sequence.py)改变沿途的海拔和建筑密度。
+2. **让同一段楼板有共同的选择。** [结构模型](brogen/structure.py)把前后景暂时归成八类，保留楼板、梯子、桥和不同背景空间的区别。程序标出能修改的范围，保护已有通路需要的空间、入口和承托。连续楼板或梯段共享一次随机决定，例如是否将这整段作为提示。每格仍能根据周围地形给出不同预测，楼层边缘可以变化。
+3. **模型改绘，程序复核。** [CPU 推断](brogen/structural/cpu.py)把局部地形、全图比例、主题和结构提示交给卷积网络，在允许改动的地方迭代去噪 38 步。露天按连通的一片地形取舍挖掘和填充，地下只扩展可用空间。山地还会检查跨沟路线和楼层入口。找不到合适的改绘结果时可以保留草图。
+4. **在实际地形上布置。** [物件和敌人模型](brogen/encounters.py)结合主题、站立面、净空和已有物件选位置。[灯具与广告牌模型](brogen/lighting.py)还会看整段地面的厚度、下方房间和上方遮挡。它可以把一段街道留暗，也可以在楼顶放广告牌。程序另行检查牌脚、灯杆和吊顶灯是否有合适的支撑。
+5. **导出后再读一次。** 程序核对地图尺寸、前后景、天气、出生点和终点。你可以对照规划路线与静态寻路结果。玩家仍然能打穿地形、折返或走捷径，实际战斗和撤离需要进游戏试玩。
+
+桌面包用 CPU 运行 ONNX 模型，不需要独显、付费 API 或单独下载权重。第一次生成需要加载模型。喜欢旧版生成速度或风格时，可从上方链接下载旧版 PCG，两个版本分别解压即可。跨版本或更换推断后端后，同一种子可能产生不同的地图。请保存喜欢的 BFC。
+
+**支持范围**　森林、丛林、沙漠、城市、地狱和燃烧丛林。宽 64–384 格，高 40–256 格，默认 100 × 60。山地通路由程序规划，其他结构可手绘。预览图用简化图形显示地形，不模拟夜间光照。
 
 ## Windows 桌面版
 
-使用 win-x64 压缩包时，完整解压后双击 BroGen.exe。自带 Python 运行时，使用系统 WebView2，在独立窗口中预览、生成、另存为。每个种子自动保存一份 .bfc 到 BroGen.exe 同级的 Levels。点击「打开地图」可以读取多关战役。底部历史条用滚轮切图。起终点标记在「战术检查」里。桌面版保留初始布置，可自选「同图换布置」。详见[桌面使用说明](desktop/README.md)。
+需要 .NET Framework 4.8 和 WebView2 Runtime。下载 win-x64 压缩包，完整解压后双击 BroGen.exe。自带 Python 运行时，使用系统 WebView2，在独立窗口中预览、生成、另存为。每个种子自动保存一份 .bfc 到 BroGen.exe 同级的 Levels。点击「打开地图」可以读取多关战役。底部历史条用滚轮切图。起终点标记在「战术检查」里。桌面版保留初始布置，可自选「同图换布置」。详见[桌面使用说明](desktop/README.md)。
 
 ## 源码版快速开始
 
@@ -55,7 +75,7 @@ if (Test-Path -LiteralPath $python) {
 
 默认用本包绘制的结构图表示地形与主要物件。蓝色标记表示出生点，金色菱形表示规划终点，红色为敌方单位，青色为笼子或补给。部分装饰简化，视差省略。静态检查覆盖起终点绑定和路线。游戏内的撤离、敌人和动态破坏需另行试玩。详情见 RELEASE_NOTES.md 和 NOTICE.md。
 
-已有受信任且配置完成的 BfcRender 时，可以让之后保存的地图改用完整渲染。将下面的路径换成其目录，只对当前 PowerShell 会话生效。该选项会载入该目录的 Python 代码并调用已配置的运行时。它不会替换旧记录的图片。未配置时无需此步骤。
+桌面版可在 BroGen.exe 旁创建 UTF-8 文本文件 `renderer.path`，只写一行本机已配置好的可信 BfcRender 目录。源码版用下面的环境变量来启用完整渲染。将下面的路径换成其目录，只对当前 PowerShell 会话生效。该选项会载入该目录的 Python 代码并调用已配置的运行时。它不会替换旧记录的图片。未配置时无需此步骤。
 
 ~~~powershell
 $env:BFC_RENDER_DIR = 'D:\Tools\BfcRender'
@@ -74,9 +94,19 @@ $env:BFC_RENDER_DIR = 'D:\Tools\BfcRender'
 
 **先写出我们理解的规律，再让数据改权重。** 在沙漠地下室实验中，我们给两个小网络的输入赋予明确含义。一个预测下一层有多高、通向哪边，另一个预测一段楼面会留空、放守卫、出兵门还是补给。我们手写初始权重，再用原图训练输出层。预测下一层时，按相似条件直接数频次的办法在留出的样本上还略胜一筹。这两个网络留在了实验里。
 
-**今天的程序化生成（PCG）。** 以一座横跨山坡的楼为例，程序先定通路和可用空间，再根据[真实楼层之间的关系](brogen/frames.py)选取宽度变化、错位、层高和梯口位置。二楼既要接得上一楼，也得托得住三楼。敌人和装饰的选址会参考[从地图中训练出的多棵决策树](brogen/placement.py#L50-L68)，布置完成后再检查通路。
+**旧版的程序化生成（PCG）。** 以一座横跨山坡的楼为例，程序先定通路和可用空间，再根据[真实楼层之间的关系](brogen/frames.py)选取宽度变化、错位、层高和梯口位置。二楼既要接得上一楼，也得托得住三楼。敌人和装饰的选址会参考[从地图中训练出的多棵决策树](brogen/placement.py#L50-L68)，布置完成后再检查通路。
 
 这里还有一个很明显的限制。玩家可以从屋顶翻过去，也能沿地下室绕行，前提是生成器想到了要给这两条路留空间。模型可以学到人们常在什么样的楼面上放机枪兵，却很难凭这个决定在整座山下另开一条路。整关有哪些选择，今天仍很大程度上取决于我们写进程序的构造方法。
+
+**把模型放回生成过程。** 这次我们给模型一张已经能走的草图，让它决定哪里能多出半层楼，哪里能挖开一段空间。路线由程序规划，局部结构由模型改绘，最后仍要对着成图检查通行条件。这样可以直接比较同一条路线改绘前后的差别。程序可表达的路线、模型允许修改的区域以及通行检查的精度，仍然限制成图的多样性。
+
+## 推断与权重
+
+源码版默认自动选择后端。已有兼容 PyTorch 和 CUDA 时可使用显卡，其余环境使用 requirements.txt 中的 ONNX Runtime。在 PowerShell 中设置 `$env:BROGEN_STRUCTURE = 'cpu'` 再启动，可沿用桌面包的 CPU 后端。缺少可用后端时自动模式会保留程序规划。`off` 只关闭这版的结构改绘，复现旧版请使用旧版发行包。
+
+- [layout.onnx](brogen/structural/layout.onnx) 用于 CPU，[weights.npz](brogen/structural/weights.npz) 用于 CUDA。[intervals.npz](brogen/structural/intervals.npz) 提供分段参数。
+- [fixtures.npz](brogen/models/fixtures.npz) 保存灯具和广告牌的决策树及间距统计。四份新增参数合计约 4 MiB，均随仓库和桌面包提供。
+- 仓库提供生成器和推断权重。历史实验、完整训练流水线、原始关卡和游戏素材不随包提供。
 
 ## 从哪里读代码
 

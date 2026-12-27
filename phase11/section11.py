@@ -1,8 +1,31 @@
 """Seeded hill sections. Occupied and open volumes share the same storeys."""
 from field import *
+from contextlib import contextmanager
+from contextvars import ContextVar
 from functools import lru_cache
 from scipy.ndimage import distance_transform_cdt
 from openair import spans
+
+_material_planner = ContextVar('section_material_planner', default=None)
+_district_planner = ContextVar('section_district_planner', default=None)
+
+@contextmanager
+def district_planning(planner):
+    """Supply street intervals before sizing any stack or joining any floors."""
+    token = _district_planner.set(planner)
+    try:
+        yield
+    finally:
+        _district_planner.reset(token)
+
+@contextmanager
+def material_planning(planner, *, include_structure=False):
+    """Scope an experimental material decision to one preview/export request."""
+    token = _material_planner.set((planner,include_structure))
+    try:
+        yield
+    finally:
+        _material_planner.reset(token)
 
 @lru_cache(None)
 def learned():
@@ -39,7 +62,7 @@ def section(seed,layout=None,*,architecture=None,framed=False):
     # section. An unoccupied roof, window, or accessible jump stays free.
     def access(draft):
         a,s,t,info=draft
-        live=Walk(a).search(s)[0]
+        live=Walk(a,grounded=True).search(s)[0]
         missing=[]
         for band in info['bands']:
             if not band.get('interior'):continue
@@ -103,7 +126,14 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
     vertical[ri(0,n-1)]=ri(3,5)
     focus=ri(0,n-2)
     plateau=0.
-    if layout:
+    planner=_district_planner.get()
+    district=planner(seed,layout,W,H,base,boundaries) if planner and layout else None
+    if district is not None:
+        boundaries=district.bounds
+        level,vertical,depth=district.level,district.floors,list(district.low)
+        focus,shoulder,plateau=district.focus,district.shoulder,district.plateau
+        n=len(level)
+    elif layout:
         level,vertical,focus,shoulder,plateau,depth=section_prior(layout,seed,n,base)
         depth=[min(k,(y-5)//4)for k,y in zip(depth,level)]
     # The mountain preset requests one buried crossing. The remaining
@@ -114,8 +144,11 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
     for i,(x,X) in enumerate(itertools.pairwise(boundaries)):
         y=level[i]
         left=x+(10 if i==0 else ri(1,4));right=X-(10 if i==n-1 else ri(1,4))
-        w=min(ri(9,19),right-left)
-        l=ri(left,right-w);r=l+w
+        if district is not None:
+            l,r=district.footprint(i,left,right)
+        else:
+            w=min(ri(9,19),right-left)
+            l=ri(left,right-w);r=l+w
         street=(l,r,y);low=[];high=[]
         for up,count,lst in [(False,depth[i],low),(True,vertical[i],high)]:
             cur=street
@@ -141,10 +174,15 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
         platforms=weave(seed,layout,decks,joins,records,boundaries,access)
     # Weather the divides. Leave gaps in the rock and bridge both banks
     # only when the lower gallery does not occupy the same cross-section.
+    if district is not None:district.terrain(tops,decks,rng)
     for j,c in enumerate(boundaries[1:-1]):
         h=level[j];k=level[j+1]
         l=decks[j][0][1];r=decks[j+1][0][0]
-        if r-l>=8 and j!=focus and abs(h-k)<6 and rng.random()<.65*(1-plateau):
+        chance=.65*(1-plateau)
+        if district is not None:
+            chance=max(district.abyss[j:j+2])
+            h,k=int(tops[l-1]),int(tops[r])
+        if r-l>=8 and j!=focus and abs(h-k)<6 and rng.random()<chance:
             width=min(ri(6,16),r-l)
             u=ri(l,r-width);v=u+width
             floor=max(0,min(h,k)-ri(11,20)) if rng.random()<.57 else 0
@@ -153,7 +191,7 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
                 for q in range(2,width-2,3):
                     tops[u+q:u+q+2]=floor+ri(1,3)
             gaps.append((u,v,min(h,k)))
-        else:
+        elif district is None:
             cuts=sorted(set([l,r]+[ri(l,r)for _ in range(ri(1,4))]))
             for left,right in itertools.pairwise(cuts):
                 if r-l>=7 and j!=focus and ri(0,2)==0 and (not layout or rng.random()>plateau):
@@ -348,6 +386,7 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
         f[mass>1]=35;f[mass>2]=12
     s,t=(4,spawn),(W-5,level[-1])
     result=dict(bands=records,galleries=links,ravines=gaps)
+    if district is not None:result['districts']=district.note()
     if brief:result['architecture']=brief
     if layout:result.update(theme=layout,street=level,above=vertical,below=depth,shoulder=shoulder)
     if layout and relation is None:
@@ -357,6 +396,12 @@ def _draft(seed,layout,access=(),*,architecture=None,entry=False,variant=0,frame
 
 def assemble(seed,theme='Jungle',attempt=0,*,mode='standard',edition=0,layout=None,architecture=None):
     a,s,t,info=section((seed&0xffffffff)+attempt*1000003,layout,architecture=architecture)
+    policy = _material_planner.get()
+    if policy is not None:
+        planner,include_structure = policy
+        args = (info,) if include_structure else ()
+        a,decision = planner(a,s,t,layout or theme,seed,attempt,*args)
+        info = dict(info,materials=decision)
     found=local.find_paths(a,s,t)
     intact=next((p for p in found if p['profile']=='intact'),None)
     if not intact:return None
@@ -372,11 +417,16 @@ def staff(a,p,found,seed,theme,mode,edition,layout,*,variant=0,kind='section',pr
     s,t=p['start'],p['goal']
     neutral=layout=='Hell' or mode=='scenery'
     placement=[dict(protect,profile='rifle'),*found] if protect else found
+    # A route after destruction is extra swept space for solid props. It
+    # cannot substitute for a route on the intact terrain.
+    material_route=(p.get('section') or {}).get('materials',{}).get('after')
+    if material_route:
+        placement=[*placement, material_route]
     if p.get('pairedSpan'):
         from brogen.ridgeline import routes
         # Every occupied tile of the actual approaches matters to cages,
         # boxes and supplies. Keep combat units eligible on both paths.
-        branches=routes(Walk(a),s,t,p['pairedSpan'])
+        branches=routes(Walk(a,grounded=True),s,t,p['pairedSpan'])
         placement=[*placement,*[route for route in branches.values() if route]]
     items,stats=local.populate(a,p,placement,seed,theme,variant=variant,mode='scenery' if neutral else mode,draft_art=layout is None)
     if kind=='underground':items=[o for o in items if not o['type'].startswith('Parallax')]

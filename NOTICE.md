@@ -8,6 +8,6 @@ BroGen is an independent community tool. Its original code, documentation and pr
 
 Broforce、游戏美术和原始关卡归各自权利人所有。仓库及发行包均不包含游戏程序、游戏美术、原始战役、创意工坊文件或 BfcRender。外部渲染器需自行配置。本项目不代表游戏开发商或发行商。
 
-生成器使用从人工作品中统计的尺寸、相对位置、物件组合、拟合参数和匿名风格分组。数据中保留了同组样本之间的关联。分发范围涵盖本地生成、预览、导出和桌面宿主，未包含原始数据集、训练环境或完整研究记录。
+生成器使用从人工作品中统计的尺寸、相对位置、物件组合、拟合参数和匿名风格分组。数据中保留了同组样本之间的关联。本版本包含地形结构模型的 ONNX 与 NumPy 权重、布置模型及离线推断代码。分发范围涵盖本地生成、预览、导出和桌面宿主，未包含原始数据集、训练环境或完整研究记录。
 
-Windows 便携包保留 Python、NumPy、SciPy、Pillow、WebView2 等第三方组件的许可与声明，详见 runtime/LICENSE.txt、runtime/licenses 和 notices 目录。项目许可不改变这些组件原有的许可条件。
+Windows 便携包保留 Python、NumPy、SciPy、Pillow、ONNX Runtime、WebView2 等第三方组件的许可与声明，详见 runtime/LICENSE.txt、runtime/licenses 和 notices 目录。项目许可不改变这些组件原有的许可条件。

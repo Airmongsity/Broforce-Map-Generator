@@ -29,17 +29,29 @@ def with_props(a,items):
     return b
 
 class Walk:
-    def __init__(self,a,margin=False,allowed=None,*,spikes=None,perches=()):
+    def __init__(self,a,margin=False,allowed=None,*,spikes=None,perches=(),grounded=False):
         self.a=a
         self.spikes=spikes or {}
         f=collision_rows(a);h,w=a.shape[1:]
         self.h=h;self.w=w
         def air(x,y):return 0<=x<w and 0<=y<h and f[y][x] in AIR
         def solid(x,y):return 0<=x<w and 0<=y<h and f[y][x] not in AIR
+        # Fixed grounded queries never enter the sky above all jump envelopes.
+        # Retain the full board for collision and replay. Atlas, arbitrary sky
+        # starts and all calls not opting into this restriction are unchanged.
+        limit=h-1
+        if grounded:
+            perches=tuple(perches)
+            terrain=np.flatnonzero((a[0]!=0).any(axis=1))
+            last=int(terrain[-1])+1 if terrain.size else 1
+            last=max(last,max((y for x,y in perches),default=1))
+            rise=max(GRAB_RISE,3,max(dy for arc,_ in HELD.values() for _,dy in arc),
+                     max(dy for arc in ARCS.values() for _,dy in arc))
+            limit=min(h-1,last+rise+2)
         # Do not treat the void along row zero as a safe wall-jump transfer.
-        room={(x,y) for y in range(1,h-1) for x in range(w) if air(x,y) and air(x,y+1)}
+        room={(x,y) for y in range(1,limit) for x in range(w) if air(x,y) and air(x,y+1)}
         def rung(x,y):return 0<=x<w and 1<=y<h-1 and f[y][x] in LADDERS
-        low={(x,y) for y in range(1,h-1) for x in range(w) if air(x,y) and solid(x,y+1)
+        low={(x,y) for y in range(1,limit) for x in range(w) if air(x,y) and solid(x,y+1)
              and (solid(x,y-1) or rung(x,y))}
         def passage(x,y):return 1<=y<h-1 and air(x,y)
         def ladder(x,y):return f[y][x] in LADDERS or f[y+1][x] in LADDERS

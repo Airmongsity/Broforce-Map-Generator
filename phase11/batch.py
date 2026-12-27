@@ -140,11 +140,11 @@ def readback(path,d,o,expected,via,kind,target):
     if d['p'].get('pairedSpan'):
         assert all(crossing_routes(d,units,lab.b,d['p']['pairedSpan']).values())
     # Preserve the stronger independent check that a cable is never mandatory.
-    local.verify(dict(state,paths=[Walk(lab.b).solve(s,t)]),units)
+    local.verify(dict(state,paths=[Walk(lab.b,grounded=True).solve(s,t)]),units)
     return a,lab.b
 
-def one(seed,theme,folder,*,mode='standard',edition=0,progress=None,architecture=None):
-    d,o,result,versions,tags,entry=plan(seed,theme,mode,edition,progress,architecture=architecture)
+def one(seed,theme,folder,*,mode='standard',edition=0,progress=None,architecture=None,selected_only=False,prepared=None):
+    d,o,result,versions,tags,entry=prepared or plan(seed,theme,mode,edition,progress,architecture=architecture)
     s,t=entry['start'],entry['goal']
     if progress:
         i=int(len(versions)>1)
@@ -152,6 +152,9 @@ def one(seed,theme,folder,*,mode='standard',edition=0,progress=None,architecture
         info=local.overview(seed,'section',grid,dict(d['p'],routes=[result[name]]))
         progress(local.plain(info))
     for index,(name,arr) in enumerate(versions):
+        # Desktop shelves expose only the selected layout. Keep the original
+        # index for its routes, readback, digest and edition identifiers.
+        if selected_only and index!=int(len(versions)>1):continue
         key=str(seed)+'-'+tags[index]
         path=store(folder,key,d,o,arr)
         actual_route=result['direct'][index]

@@ -106,7 +106,7 @@ def board(d,o,a):
 def traversal(b,units):
     from equipment import scene
     ends=[(z['x'],z['y']) for z in units if z['type']=='Zipline']
-    if not ends:return Walk(b)
+    if not ends:return Walk(b,grounded=True)
     assert len(ends)==2
     w=scene(b,[],[tuple(ends)],{})
     assert w.gear['rides']
@@ -129,12 +129,14 @@ class Lab:
             for pt in targets:
                 self.marks.append((k,pt,(x,y)))
         self.marks.append(('end',self.t,self.t))
-        self.src=self.w.search(self.s)[0];self.end=self.w.search(self.t,True)[0]
-        self.ref=self.measure(self.w)
+        forward=self.w.search(self.s);reverse=self.w.search(self.t,True)
+        self.src,self.end=forward[0],reverse[0]
+        self.ref=self.measure(self.w,forward,reverse)
     def best(self,plans,kind,mark):
         return min((plans[p]for k,p,q in self.marks if q==mark and k==kind and p in plans),key=lambda a:a['cost'],default=None)
-    def measure(self,w):
-        a,b=w.search(self.s);c,e=w.search(self.t,True)
+    def measure(self,w,forward=None,reverse=None):
+        a,b=forward or w.search(self.s)
+        c,e=reverse or w.search(self.t,True)
         out={}
         for k,p,_ in self.marks:
             if p not in w.stand or p not in a or p not in c:continue
@@ -159,7 +161,8 @@ class Lab:
         # the expensive exact collision graph. No changes to the world here.
         rows=[];D={}
         for k,pt,_ in self.marks:
-            D[pt]=(self.w.search(pt)[0],self.w.search(pt,True)[0])
+            if pt in self.ref and pt not in D:
+                D[pt]=(self.w.search(pt)[0],self.end if pt==self.t else self.w.search(pt,True)[0])
         for j in proposals(self.draft if self.draft is not None else self.d,self.o):
             best=0;dist=math.dist(j.p,j.q)
             for p,q in ((j.p,j.q),(j.q,j.p)):
@@ -184,13 +187,14 @@ class Lab:
         a=self.grid(j)
         try:w=traversal(self.checked(a),self.o)
         except AssertionError:return []
-        plans=self.measure(w)
+        forward=w.search(self.s);reverse=w.search(self.t,True)
+        plans=self.measure(w,forward,reverse)
         if not self.ref.keys()<=plans.keys():return []
         if self.d['p'].get('pairedSpan'):
             from brogen.ridgeline import routes
             if not all(routes(w,self.s,self.t,self.d['p']['pairedSpan']).values()):return []
         # No new exit should strand a previously serviceable room.
-        F=w.search(self.s)[0];R=w.search(self.t,True)[0]
+        F=forward[0];R=reverse[0]
         lost=self.w.stand & self.src.keys() & self.end.keys() - (F.keys()&R.keys())
         if any(abs(x-j.p[0])>1 or j.kind!='roof' for x,y in lost):return []
         ans=[]

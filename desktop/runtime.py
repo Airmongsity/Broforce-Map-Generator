@@ -43,8 +43,15 @@ PACKAGES = {
         _external _lib constants fft linalg ndimage optimize sparse spatial special
     """.split())),
     "pillow": ("PIL", set()),
+    "onnxruntime": ("onnxruntime", set()),
 }
 
+ORT_NOTICES = {"LICENSE", "Privacy.md", "ThirdPartyNotices.txt"}
+ORT_FILES = {"__init__.py"} | {"capi/" + x for x in (
+    "__init__.py", "_ld_preload.py", "_pybind_state.py", "build_and_package_info.py",
+    "onnxruntime_validation.py", "onnxruntime_inference_collection.py", "version_info.py",
+    "onnxruntime.dll", "onnxruntime_providers_shared.dll", "onnxruntime_pybind11_state.pyd",
+)}
 
 def stdlib():
     paths = [LIB / (name + ".py") for name in sys.stdlib_module_names]
@@ -100,8 +107,20 @@ def wheel_files():
         if dist.version != versions[name]:
             raise ValueError(f"Expected {name} {versions[name]}, found {dist.version}")
         licensed = False
+        remaining = ORT_FILES | ORT_NOTICES if name == "onnxruntime" else set()
         for file in dist.files:
-            dst = select(file, package, parts)
+            if name == "onnxruntime":
+                relative = file.as_posix().removeprefix("onnxruntime/")
+                if file.parts[0] != package or relative not in remaining:
+                    continue
+                remaining.remove(relative)
+                if relative in ORT_NOTICES:
+                    dst = Path("licenses", "onnxruntime-" + dist.version, relative)
+                    licensed |= relative == "LICENSE"
+                else:
+                    dst = Path("packages", file)
+            else:
+                dst = select(file, package, parts)
             if dst is None:
                 continue
             src = file.locate().resolve()
@@ -113,6 +132,8 @@ def wheel_files():
                 raise ValueError(f"Installed file differs from wheel RECORD: {file}")
             licensed |= file.parts[0].endswith(".dist-info")
             yield dst, data
+        if remaining:
+            raise ValueError(f"Missing ONNX Runtime files: {sorted(remaining)}")
         if not licensed:
             raise ValueError(f"Missing wheel license for {name}")
 

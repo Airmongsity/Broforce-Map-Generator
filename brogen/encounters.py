@@ -87,7 +87,7 @@ class Site:
         self.blocks=[screen(dict(d,a=a),roster)for a in self.grids]
         self.empty=np.logical_and.reduce([a[0]==0 for a in self.grids])
         self.solid=np.logical_and.reduce([~np.isin(a[0],AIR)for a in self.grids])
-        self.hard=self.solid&~np.isin(d['a'][0],BRIDGE)
+        self.hard=self.solid&np.logical_and.reduce([~np.isin(a[0],BRIDGE) for a in self.grids])
         self.wall=np.logical_and.reduce([a[1]!=0 for a in self.grids])
         self.outside=np.logical_and.reduce([a[1]==0 for a in self.grids])
         self.h,self.w=self.empty.shape
@@ -108,6 +108,8 @@ class Site:
         self.budget=composition(d['a'],self.t,self.rng)
         self.box=envelopes(self.t)
         self.y,self.x=np.nonzero(self.empty&~self.taken)
+        self.lookup=np.full(self.empty.shape,-1,dtype=np.int32)
+        self.lookup[self.y,self.x]=np.arange(len(self.x))
         anchors=[(q['type'],q['variation'],q['x'],q['y']) for q in roster]
         self.X=features(d['a'],self.t,anchors,self.x,self.y)
         self.context=2*ENV.index(self.t)+((self.X[:,12]==1)&~np.isin(self.X[:,10],AIR)).astype(int)
@@ -127,10 +129,12 @@ class Site:
         if b.support=='road':fit&=rect(self.hard,x,y-3,w,3)
         return fit
 
-    def draw(self,name,number,inventory=None):
+    def draw(self,name,number,inventory=None,*,outdoors=None):
         if number<=0 or not len(self.x):return
         t=model(name)
         pairs=[(j,self.box[m]) for j,m in enumerate(t['labels']) if m in self.box]
+        if outdoors is not None:
+            pairs=[(j,b)for j,b in pairs if t['labels'][j] not in outdoors.managed]
         if not pairs:return
         cache={box:self.valid(box) for box in {b for _,b in pairs}}
         actor=name!=self.t
@@ -175,10 +179,15 @@ class Site:
                 if not self.taken[ys,xs].any():break
                 score[i,k]=0
             kind,var=t['labels'][j].split('#')
-            self.out.append(dict(type=kind,variation=int(var),x=u,y=v,role='原图条件采样',layer='encounter',model=name))
             if inventory is not None:
                 inventory[kind]-=1
                 if not inventory[kind]:score[:,kinds==kind]=0
+            # Empty space is an outcome. Do not force a rejected proposal to
+            # move somewhere else or turn into an extra prop of another type.
+            if outdoors is not None and not outdoors.accept(kind,int(var),u,v):
+                score[i,k]=0
+                continue
+            self.out.append(dict(type=kind,variation=int(var),x=u,y=v,role='原图条件采样',layer='encounter',model=name))
             self.taken[ys,xs]=True
             score[self.taken[y,x]]=0
             update(u,v,j)
@@ -273,7 +282,10 @@ def extend(d,units,*,alternatives=(),other_units=(),route_seed=None,route_model=
         inventory.pop('HellDecoration',None)
         inventory.pop('HangingDoodads',None)
         deferred.append(site)
-    site.draw(site.t,site.budget[site.t],inventory)
+    from . import lighting
+    street=lighting.Street(site,d,inventory) if site.t=='City' else None
+    site.draw(site.t,site.budget[site.t],inventory,outdoors=street)
+    lighting.interior(site,d)
     if route_seed is not None:d['guidance']=branch_assignment(site,route_seed,route_model)
     for a in site.grids:validate(dict(d,a=a),units+site.out)
     return site.out
@@ -325,21 +337,40 @@ def validate(d,units):
             assert y>=2 and f[y-2,x] not in AIR+BRIDGE and y+3<=h
             area={(x,j)for j in range(y-1,y+3)}
         else:
-            if z.get('model')=='hell-art':
+            if z.get('model')=='illumination':
+                from .lighting import ceiling_box
+                e=ceiling_box(theme,z)
+            elif z.get('model')=='billboard':
+                from .lighting import SIGNS
+                from .native import Space
+                assert theme=='City' and z['type']=='OutdoorDoodad'
+                radius,height,rise,feet=SIGNS[z['variation']]
+                e=Space(radius,radius,height,rise,'sign')
+            elif z.get('model')=='hell-art':
                 from .hell_art import envelope,chain_box
                 assert theme=='Hell' and z['type'] in ('HellDecoration','HangingDoodads')
                 e=chain_box(z['variation'],z['drop']) if z['type']=='HangingDoodads' else envelope(z['variation'])
             else:
                 e=envelopes(theme)[z['type']+'#'+str(z['variation'])]
+                if z.get('model')=='street':e=e._replace(support='road')
             l,r=x-e.left,x+e.right+1;bottom=y-e.rise;top=bottom+e.height
             assert 1<=l<r<w and 1<=bottom<top<=h,z
             area={(u,v)for u in range(l,r)for v in range(bottom,top)}
             if e.support in ('floor','indoor','outside','road'):
                 assert not np.isin(f[bottom-1,l:r],AIR+BRIDGE).any(),z
             if e.support=='road':assert bottom>=3 and not np.isin(f[bottom-3:bottom,l:r],AIR+BRIDGE).any(),z
+            if e.support=='sign':
+                assert not np.isin(f[bottom-1,x-feet:x+feet+1],AIR+BRIDGE).any(),z
+                assert not b[bottom:top,l:r].any() and not f[bottom:top,l:r].any(),z
+                if not rise:area={(u,v)for u,v in area if v>=bottom+2 or abs(u-x)<=feet}
+                assert set(cells(z))==area
             if e.support in ('wall','indoor'):assert b[bottom:top,l:r].all(),z
             if e.support in ('road','outside'):assert not b[bottom:top,l:r].any(),z
-            if e.support=='ceiling':assert top<h and not np.isin(f[top,l:r],AIR).any(),z
+            if e.support=='ceiling':
+                banned=AIR+BRIDGE if z.get('model')=='illumination' else AIR
+                assert top<h and not np.isin(f[top,l:r],banned).any(),z
+                if z.get('model')=='illumination':
+                    assert y>=2 and b[y,x] and not f[y-2:y,x].any(),z
             if z['type'] in ('Mook','Miniboss','HellEnemy'):
                 assert np.hypot(x-d['p']['start'][0],y-d['p']['start'][1])>=8,z
         assert not reserved.intersection(area) and all(f[v,u]==0 for u,v in area),z

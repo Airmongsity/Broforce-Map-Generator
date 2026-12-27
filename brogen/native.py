@@ -23,7 +23,8 @@ def envelopes(theme):
         put('HellEnemy',[3,4,6,10,11],Space(1,1,3))
         put('HellEnemy',[8,9],Space(1,1,3,1,'air'))
         put('HellEnemy',[12,13],Space(2,2,12,3))
-        put('HellDecoration',[14,17,18,4,5,6],Space(1,1,3))
+        put('HellDecoration',[14,17,4,5,6],Space(1,1,3))
+        put('HellDecoration',[18],Space(0,0,2,1,'ceiling'))
     else:
         # 3/6/13 are managed by the gun and reward planner. 12 raises a
         # SkinnedMook.Start exception in the local native probe.

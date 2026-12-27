@@ -96,6 +96,83 @@ def _plan(r, theme):
     return plan, mode,X,H,A,grade,channel,u,v,lo,hi,trunk,I,J,sky,tower,ladders
 
 
+def _foundation(seed,mode,X,R,grade,channel,u,v,trunk,tower,crown):
+    """Partition the road into banks before cutting the underground route.
+
+    The relief at a landing can be a shallow overhang. Its depth is independent
+    of the bedrock shared by the neighbouring buildings. Only spans between
+    landings can interrupt that bedrock. Use a separate random stream so a
+    change to a cliff cannot reshuffle the roofs or reverse the entire map.
+    """
+    height,W=crown.shape
+    rng=np.random.default_rng([seed,0x6e0])
+    # An exposed bridge is a good mouth. A narrow joint can still have an
+    # arch beneath it. Wider openings compete for a larger stretch of cliff.
+    shelf=grade.copy()
+    shelf[u:v+1]=channel[u:v+1]
+    offers=[]
+    for i,((_,left),(right,_)) in enumerate(zip(R,R[1:])):
+        gap=right-left-1
+        x=(left+right)//2 if gap>=2 else (X[i]+X[i+1])//2
+        shoulder=abs(grade[X[i]]-grade[X[i+1]])
+        weight=max(1,gap)*np.sqrt(shelf[x])/(1+shoulder*.22)
+        offers.append((rng.exponential()/weight,x,i))
+    cuts=[]
+    for _,x,i in sorted(offers):
+        spacing=rng.uniform(1.45,2.7)*W/len(X)
+        if any(abs(x-c)<spacing for c,_ in cuts):continue
+        cuts.append((x,i))
+    cuts.sort()
+
+    # Follow the upper rock envelope (not the lowest tip of a spur).
+    # Gaps above a low shoulder remain open below the road. Across a bare
+    # crossing interpolate from the available lips, never from the deck.
+    columns=np.flatnonzero(crown.any(0))
+    top=height-1-crown[::-1].argmax(0)
+    roof=np.interp(np.arange(W),columns,top[columns])
+    bed=np.arange(height)[:,None] < np.minimum(roof,shelf-1)
+    vents=np.zeros_like(bed)
+    for k,(x,i) in enumerate(cuts):
+        left,right=R[i][1],R[i+1][0]
+        left,right=min(left,x-1),max(right,x+1)
+        depth=int(min(grade[left:right+1]))-1
+        fall=depth-1-np.arange(depth)
+        banks=[]
+        for sign,edge,j in [(-1,left,i),(1,right,i+1)]:
+            other=k+sign
+            boundary=cuts[other][0] if 0<=other<len(cuts) else (0 if sign<0 else W-1)
+            room=abs(x-boundary)
+            # Heavy landings have broader roots. An adjacent tower can
+            # share that bank, so the face may recede past its own footprint.
+            load=min(4,tower[j]+2*(j==trunk))
+            scale=(1.,.85,.90,.55)[mode]
+            reach=min(room*.40,depth*rng.uniform(.45,1.1)*scale/(1+load*.18))
+            radius=abs(edge-x)
+            reach=max(radius+1,reach)
+            spacing=int(rng.integers(4,9))
+            knots=np.arange(0,depth+spacing,spacing)
+            rough=np.interp(fall,knots,rng.uniform(-1,1,len(knots)))
+            # Shoulders retreat below the lip. The foot spreads out again
+            # under a deep face instead of balancing it on a narrow point.
+            t=np.minimum(1,fall/min(depth*.72,max(4,reach*1.5)))
+            slope=np.minimum(1,(depth-fall)/min(depth*.45,reach))
+            toe=rng.uniform(.15,.85)*min(1,depth/(2*reach))
+            profile=radius+(reach-radius)*(t**rng.uniform(.45,1.25))*(1-toe*(1-slope))
+            profile+=rough*min(reach*.25,3)*t
+            width=np.clip(np.rint(profile),radius,max(radius,int(room*.43)))
+            banks.append(x+sign*width.astype(int))
+        for y,(l,r) in enumerate(zip(*banks)):
+            vents[y,l+1:r]=True
+    # A gorge has to open at the foot. If a deep spur splits its proposed
+    # outline, only excavate the part connected to the open end. This mask
+    # never sees tunnels, ladders or any other playable space.
+    labels,count=ndi.label(vents & ~crown)
+    open_end=np.zeros(count+1,dtype=bool)
+    open_end[labels[0]]=True
+    open_end[0]=False
+    return bed & ~open_end[labels]
+
+
 def generate(seed:int,theme:str='Forest'):
     W,height=size()
     rng=np.random.default_rng(int(seed))
@@ -112,15 +189,15 @@ def generate(seed:int,theme:str='Forest'):
     R=[(max(0,x-r(4,7)), min(W-1,x+r(4,7))) for x in X]
     R[0]=(0,r(10,14))
     R[-1]=(r(W-14,W-10),W-1)
-    def stroke(x0,y0,x1,y1,rad,mat):
+    crown=np.zeros_like(f,dtype=bool)
+    def stroke(x0,y0,x1,y1,rad):
         # Broad weld at each end. Keep a throat at least three cells thick.
         for s in np.linspace(0,1,max(abs(x1-x0),abs(y1-y0))+1):
             x=round(x0+s*(x1-x0))
             y=round(y0+s*(y1-y0))
             shoulder=round(2*(1-s)**2)
-            f[max(0,y-rad-shoulder):y+2,max(0,x-rad):x+2]=mat
-    # Sculpt out of individual mantle columns. Rock thickens at the two
-    # landings and narrows on long unsupported stretches.
+            crown[max(0,y-rad-shoulder):y+2,max(0,x-rad):x+2]=True
+    # First define the rock silhouette immediately below each landing.
     for i,(x,h) in enumerate(zip(X,H)):
         a,z=R[i]
         bank = i in (0,n-1)
@@ -148,17 +225,21 @@ def generate(seed:int,theme:str='Forest'):
             if d<=2:
                 ll,rr=a,z
             y=h-d
-            f[y,max(0,ll):rr+1]=13
-            if d>=4 and (d<depth-1 or bank):
-                f[y,max(0,ll+2):max(ll+2,rr-1)] = 12
+            crown[y,max(0,ll):rr+1]=True
         if not rooted:
             near=i+1 if i<trunk else i-1
             y0=h-depth+1
             y1=max(1,H[near]-r(4,8))
             mid=(x+X[near])//2
             dip=max(1,min(y0,y1)-r(0,4))
-            stroke(x+drift,y0,mid,dip,r(1,2),12)
-            stroke(X[near],y1,mid,dip,1,12)
+            stroke(x+drift,y0,mid,dip,r(1,2))
+            stroke(X[near],y1,mid,dip,1)
+    # Bedrock and overhangs form a single rock volume. Solve material
+    # layers together, before the road, underground path or towers exist.
+    bed=_foundation(seed,mode,X,R,grade,channel,u,v,trunk,tower,crown)
+    volume=crown|bed
+    rim=ndi.distance_transform_cdt(volume,metric="taxicab")
+    f[volume]=np.where(rim[volume]>2,12,13)
     # Taper natural arches below bridge landings. Retain deep drops at
     # fractured edges instead of filling all negative space with dirt.
     for i,k in enumerate(A):

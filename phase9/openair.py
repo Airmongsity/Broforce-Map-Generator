@@ -564,15 +564,17 @@ def carve_bases(f,remove):
         remove((ys[cut],xs[cut]),4)
 
 def prepare(seed,kind,theme,mode,points,progress=None,*,landscape=None):
+    from battle import surface_structure
     kind=choose(seed) if kind=='auto' else kind
     points=[q for i,q in enumerate(points) if not i or q!=points[i-1]]
     a,p=section(seed,points,kind,theme=landscape or theme)
-    if progress:
-        from make import excavation
-        progress(dict(overview(seed,kind,a,p),waypoints=points,legs=excavation(p)))
     paths=find_paths(a,p['start'],p['goal'])
     if not any(x['profile']=='intact' for x in paths):
         raise ValueError('独立寻路未通过。请拉开相邻折返点。')
+    if landscape:a,p,paths=surface_structure(a,p,paths,seed,landscape,kind)
+    if progress:
+        from make import excavation
+        progress(dict(overview(seed,kind,a,p),waypoints=points,legs=excavation(p)))
     items,stats=populate(a,p,[dict(p['walk'],profile='rifle'),*paths],seed,theme,mode=mode)
     return dict(a=a,p=p,paths=paths+[p['walk']],items=items,seed=seed,kind=kind,
                 theme=theme,level=template(a,theme),stats=stats,mode=mode)

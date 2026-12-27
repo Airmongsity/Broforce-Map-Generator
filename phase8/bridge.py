@@ -44,6 +44,7 @@ def adapt(group,root=HERE):
             terrain,lanes=geometry(path,path.stat().st_mtime_ns,path.with_suffix('.scene.json').stat().st_mtime_ns,packed=True)
             data={k:row[k] for k in ('seed','kind','theme','mode','edition','title','design')}
             if 'surfacePlan' in row:data['surfacePlan']=row['surfacePlan']
+            if 'structure' in row:data['structure']=row['structure']
             data.update(engine='pacing',sketch=row.get('sketch'),tag=v['tag'],terrain=terrain,
                         png=stem+'.png',file=stem+'.bfc',data=stem+'.scene.json',
                         routes=v['walks'],stats=v['stats'],mech=v['mech'],objects=v['objs'],lanes=lanes)

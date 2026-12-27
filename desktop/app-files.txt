@@ -11,6 +11,7 @@ brogen/canvas.py
 brogen/encounters.py
 brogen/frames.py
 brogen/hell_art.py
+brogen/lighting.py
 brogen/mission.py
 brogen/models/BurningJungle.npz
 brogen/models/City.npz
@@ -24,6 +25,7 @@ brogen/models/calibration.npz
 brogen/models/chief.npz
 brogen/models/composition.npz
 brogen/models/demon.npz
+brogen/models/fixtures.npz
 brogen/models/floors.json
 brogen/models/frames.npz
 brogen/models/hell-art.json
@@ -47,10 +49,21 @@ brogen/remix.py
 brogen/ridgeline.py
 brogen/scenery.py
 brogen/section_materials.py
+brogen/structural/__init__.py
+brogen/structural/accelerated.py
+brogen/structural/common.py
+brogen/structural/cpu.py
+brogen/structural/duration.py
+brogen/structural/intervals.npz
+brogen/structural/layout.onnx
+brogen/structural/sequence.py
+brogen/structural/weights.npz
+brogen/structure.py
 brogen/themes.json
 brogen/themes.py
 brogen/trusses.py
 data/tiles.json
+docs/city-729049470.png
 phase10/equipment.py
 phase10/motion.py
 phase10/source.py

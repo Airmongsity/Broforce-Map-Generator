@@ -42,6 +42,7 @@ def save(folder,data,name,kind='auto',sketch=None,progress=None,output_root=HERE
                  events=m['events'],changes=m['changed'],extra=changes,repairs=d['repairs'],
                  sketch=d['p'].get('sketch'),design=d['p']['routes'],start=d['p']['start'],end=d['p']['goal'],views={})
         if d['p'].get('method'):row['surfacePlan']=d['p']['method']
+        if 'structure' in d['p']:row['structure']=d['p']['structure']
         for tag,(grid,objs,label) in choices.items():
             variant=pack(grid,objs,m,label)
             job=emit(folder,grid,tag,objs,m,variant);jobs.append(job)

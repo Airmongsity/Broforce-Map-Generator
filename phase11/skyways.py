@@ -20,7 +20,7 @@ def connect(a,decks,s,t,theme,seed):
     choices=[]
     rng=np.random.default_rng([seed,89921])
     # Collect actual facing ledges including extensions inside a hill.
-    for y in range(5,54):
+    for y in range(5,f.shape[0]-6):
         if not np.isin(f[y],[2,9]).any():continue
         for l,r in spans(f[y]==0):
             if l<7 or r>a.shape[2]-7 or r-l<2 or r-l>max(table[:,0]):continue
