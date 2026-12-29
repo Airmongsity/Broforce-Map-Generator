@@ -135,6 +135,9 @@ class Local(BaseHTTPRequestHandler):
             kw=dict(width=d.get('width',100),height=d.get('height',60),weather=d.get('weather','auto'))
             from brogen import canvas
             with canvas.request(**kw):app.validate(sketch)
+            from brogen import script_export
+            kw['event_mode']=d.get('eventMode','off')
+            script_export.validate(kw['event_mode'])
             if 'source' in d:
                 if count!=1 or not isinstance(d['source'],dict) or not hasattr(app,'remix'):
                     raise ValueError('同图换布置需要一张有效的原图。')

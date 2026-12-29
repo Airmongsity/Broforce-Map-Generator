@@ -4,6 +4,39 @@ from tempfile import TemporaryDirectory
 import os
 from brogen import backend as b,canvas
 
+
+def check_events():
+    """Use a hand-drawn return so the destination is known even across engines."""
+    from xml.etree import ElementTree as ET
+    from brogen import event_codec, script_export
+    from portable_bfc import load, levels
+    points = [[23, 15], [50, 15], [50, 29], [31, 29], [31, 43], [8, 43]]
+    args = (7022, 1, 'fold', 'City', 0, 'standard', points)
+
+    def generate(mode):
+        v = b.create(*args, event_mode=mode)['entries'][0]['new']
+        path = b.root / v['file']
+        level, = levels(load(path))
+        plan = event_codec.read(level)
+        assert v['event']['mode'] == mode
+        assert bool(plan) == (v['event']['status'] == 'added')
+        assert not script_export.enabled()
+        level.remove(level.find('TriggerList'))
+        return ET.tostring(level), plan
+
+    guided, actions = generate('guide')
+    assert len(actions) == 1 and actions[0]['actions'][0]['kind'] == 'CameraMove'
+    assert actions[0]['name'] == 'route_to_exit'
+    control, actions = generate('off')
+    assert not actions and control == guided
+    try:
+        b.create(*args, event_mode='unsupported')
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Accepted unknown event selection')
+    print('Return route, camera, unchanged MapData and disabled mode OK')
+
 def main():
     if not __debug__:raise SystemExit('Please run without -O')
     if os.getenv('BFC_RENDER_DIR'):raise SystemExit('Unset BFC_RENDER_DIR for this offline test.')
@@ -38,5 +71,6 @@ def main():
         assert r['terrain']==v['terrain'] and r['actualWeather']=='Day'
         assert v['mission']['goal']==r['mission']['goal'] and canvas.size()==(100,60)
         print('City custom dimensions, ordered underpass, weather and remix OK')
+        check_events()
 
 if __name__=='__main__':main()

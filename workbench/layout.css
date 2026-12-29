@@ -625,23 +625,41 @@ body.wide #notice{bottom:70px}
 #mapSettings input:invalid{border-color:#ff8159}
 #mapSettings input:disabled{color:#a9b0b7}
 #mapSettings select{width:100%;padding-left:9px}
+#batchSettings{display:grid;grid-template-columns:minmax(0,1fr) minmax(116px,40%);gap:12px}
+#batchSettings #count{gap:3px}
+#count button{font-size:14px;padding-inline:1px}
+#eventMode{width:100%;font-size:14px;padding-inline:8px 25px;background-position:calc(100% - 7px) 55%}
+#eventMode:has(option:not([value="off"]):checked){color:var(--gold)}
+#quantity:has(#range:not(:empty)) span:first-child{display:none}
+#range{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:inherit;font-size:12px}
+#foot #eventResult{color:var(--gold);font-size:13px;min-width:0}
+#foot #eventResult[data-status="added"]{color:#85edc8}
+#eventResult span{overflow:hidden;text-overflow:ellipsis}
+@media(max-width:580px){
+  #foot #eventResult{flex:1 0 100%}
+}
 #sizeHint,#gridSize{font:700 13px var(--body);color:var(--mute)}
 #unlockSize{padding:0;height:16px;font-size:12px;color:var(--gold)}
 #category,#draftMeta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #draftMeta{min-width:0}
-@media(min-width:961px) and (max-height:960px){
+@media(min-width:961px) and (max-height:1120px){
   #form{gap:10px;padding-block:11px}
   #fields{gap:7px}
   #fields label,#fields .label{line-height:18px;margin-bottom:3px}
   #fields .label label{margin:0}
 }
-@media(min-width:961px) and (max-height:820px){
+@media(min-width:961px) and (max-height:930px){
   #form{--btn:31px;padding-block:8px;gap:8px}
   #fields{gap:5px}
   #fields label,#fields .label{line-height:16px;margin-bottom:2px;font-size:13px}
   #fields .label label{margin:0}
   #theme.biomes button{height:35px}
   #actions #generate,#actions #dice{height:40px}
+}
+@media(min-width:961px) and (max-height:690px){
+  #form{--btn:28px;padding-block:5px;gap:6px}
+  #fields{gap:4px}
+  #theme.biomes button{height:32px}
 }
 @media(max-width:960px) and (min-width:721px){
   #fields>div:has(#theme){grid-area:1/2/3/3}

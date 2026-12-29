@@ -140,7 +140,7 @@ def build(source,seed,kind,theme,edition,mode,sketch,folder=None,emit=None):
     if emit:emit(api.plain(data))
     folder.mkdir(exist_ok=False,parents=True)
     path=folder/f'{seed}.bfc'
-    h.local.create_file(path,d['level'],theme,seed,a,o,underground=kind==api.CAVE,environment=d.get('environment'))
+    h.local.create_file(path,d['level'],theme,seed,a,o,underground=kind==api.CAVE,environment=d.get('environment'),plan=d['p'])
     actual,b=h.readback(path,d,o,route,route,'none',lab.t)
     if not np.array_equal(actual,a):raise ValueError('导出地形不一致，已取消保存。')
     if emit:emit(dict(type='render'))

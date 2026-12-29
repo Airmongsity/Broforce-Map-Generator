@@ -43,7 +43,7 @@ def _expected(objects):
     return [(o["type"], o["x"], o["y"], o["variation"]) for o in objects]
 
 
-def create_file(path, source, t, seed, arr, objects, *, underground=False, environment=None):
+def create_file(path, source, t, seed, arr, objects, *, underground=False, environment=None, plan=None):
     # Legacy callers still pass the previous template index in source.
     if arr.ndim != 3 or arr.shape[0] != 2 or arr.dtype.kind not in "ui":
         raise ValueError("Expected two integer terrain planes")
@@ -65,14 +65,18 @@ def create_file(path, source, t, seed, arr, objects, *, underground=False, envir
         entry(level.find("DoodadList"), row)
     grids = np.asarray(VOC)[arr.transpose(0, 2, 1)]
     bfc.replace_grids(level, *grids.tolist())
+    from brogen import script_export
+    script_export.prepare(path, level, arr, objects, t, plan)
     bfc.save(path, level, name)
     check_file(path, arr, objects, camera=camera)
 
 
 def check_file(path, arr, objects, *, camera=None):
     level, = bfc.levels(bfc.load(path))
-    if len(level.find("TriggerList")) or level.findtext("heroSpawnMode") != "Auto":
-        raise ValueError("Unexpected trigger or spawn mode")
+    from brogen import script_export
+    script_export.verify(path, level)
+    if level.findtext("heroSpawnMode") != "Auto":
+        raise ValueError("Unexpected spawn mode")
     if camera is not None and level.findtext("cameraFollowMode") != camera:
         raise ValueError("Camera setting changed during export")
     if _objects(level) != _expected(objects):
@@ -93,8 +97,10 @@ def audit_render(folder, v):
         raise ValueError("Preview is from a different campaign")
     if meta["theme"] != v["theme"] or level.findtext("theme") != v["theme"]:
         raise ValueError("Preview theme mismatch")
-    if len(level.find("TriggerList")) or meta.get("run_triggers"):
-        raise ValueError("Unexpected trigger in preview")
+    from brogen import script_export
+    script_export.verify(path, level)
+    if meta.get("run_triggers") or meta.get("triggers", 0) != len(level.find("TriggerList")):
+        raise ValueError("Preview ran events or loaded a different trigger count")
     if _objects(level) != _expected(v["objects"]) or meta["objects"] != len(v["objects"]):
         raise ValueError("Preview object mismatch")
     with (folder / (name + ".png")).open("rb") as fp:

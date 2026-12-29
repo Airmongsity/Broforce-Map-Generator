@@ -164,7 +164,7 @@ def save(folder,seed,count,sketch,edition,mode,emit,*,theme="Jungle",selected_on
         source=folder/(stem+'.bfc')
         if selected_only and windows:
             a,units=b,units+extra
-        make.create_file(source,level,theme,n,a,units,underground=True)
+        make.create_file(source,level,theme,n,a,units,underground=True,plan=p)
         def register(path,grid,items):
             make.check_file(path,grid,items,camera="MapExtents")
             rec=dict(id=path.stem,theme=theme,seed=n,mode=mode,edition=edition,level=level,plan=p,
@@ -178,7 +178,11 @@ def save(folder,seed,count,sketch,edition,mode,emit,*,theme="Jungle",selected_on
         info=dict(seed=n,frames=[])
         if windows and not selected_only:
             path=folder/(stem+'-depth.bfc')
-            variant(source,path,b,extra)
+            from brogen import script_export
+            if script_export.enabled():
+                make.create_file(path,level,theme,n,b,units+extra,underground=True,plan=p)
+            else:
+                variant(source,path,b,extra)
             register(path,b,units+extra)
             info['frames']=cameras(jobs,path,source,windows,p['walk']['points'],count==1)
         entries.append(info)

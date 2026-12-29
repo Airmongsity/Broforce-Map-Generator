@@ -9,6 +9,8 @@ brogen/bays.py
 brogen/buried.py
 brogen/canvas.py
 brogen/encounters.py
+brogen/event_codec.py
+brogen/events.py
 brogen/frames.py
 brogen/hell_art.py
 brogen/lighting.py
@@ -46,6 +48,7 @@ brogen/reinforcements.py
 brogen/relief.py
 brogen/relief_metrics.py
 brogen/remix.py
+brogen/script_export.py
 brogen/ridgeline.py
 brogen/scenery.py
 brogen/section_materials.py

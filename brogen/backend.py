@@ -10,7 +10,7 @@ from contextlib import nullcontext
 from pathlib import Path
 
 import sys
-from . import themes,encounters,remix,canvas,mission,structure
+from . import themes,encounters,remix,canvas,mission,structure,script_export
 map_options=canvas.OPTIONS
 desktop_mode=False
 _plans=OrderedDict()
@@ -103,6 +103,7 @@ def describe(group,settings):
         for v in entry.values():
             if not isinstance(v,dict) or not v.get('file'):continue
             v.update(w=settings['w'],h=settings['h'],weather=settings['weather'],
+                     event=settings.get('events',{}).get(v['file'],dict(mode='off',status='off',reason='')),
                      mission=settings.get('mission',{}).get(v['file']),
                      actualWeather=settings['actual'].get(v['file']))
             if v.get('routes'):
@@ -225,7 +226,8 @@ def strategy(kind,theme,sketch):
     check_kind(kind,sketch)
     return PLANNERS[kind]
 
-def preview(seed,kind,theme,variant,mode,sketch=None,*,source=None,width=100,height=60,weather='auto'):
+def preview(seed,kind,theme,variant,mode,sketch=None,*,source=None,width=100,height=60,weather='auto',event_mode='off'):
+    script_export.validate(event_mode)
     with canvas.request(width,height,weather) as spec, (structure.session() if source is None else nullcontext()):
         validate(sketch)
         plan,_=strategy(kind,theme,sketch)
@@ -237,8 +239,8 @@ def preview(seed,kind,theme,variant,mode,sketch=None,*,source=None,width=100,hei
             data.update(start=pts[0],goal=pts[-1])
         return data
 
-def create(seed,count,kind,theme,variant,mode,sketch=None,emit=None,*,source=None,width=100,height=60,weather='auto'):
-    with canvas.request(width,height,weather) as spec, (structure.session() if source is None else nullcontext()):
+def create(seed,count,kind,theme,variant,mode,sketch=None,emit=None,*,source=None,width=100,height=60,weather='auto',event_mode='off'):
+    with canvas.request(width,height,weather) as spec, script_export.request(event_mode), (structure.session() if source is None else nullcontext()):
         validate(sketch)
         def progress(event):
             if event.get('type') in ('ready','preview'):event.update(spec.describe())
@@ -253,20 +255,32 @@ def _create(seed,count,kind,theme,variant,mode,sketch,emit,source,spec):
         if count!=1:raise ValueError('同图换布置只能处理一张地图。')
         group=remix.build(source,seed,kind,theme,variant,mode,sketch,folder,emit)
     else:group=save(folder,seed,count,kind,theme,variant,mode,sketch,emit)
-    actual={};reports={}
+    actual={};reports={};events={};scripts={}
     views={v['file']:v for e in group['entries'] for v in e.values() if isinstance(v,dict) and v.get('file')}
     if not views:raise ValueError('没有可读回的导出地图。')
     for name,v in views.items():
         file=root/name
         m,=hills.bfc.levels(hills.bfc.load(file))
         if (int(m.get('Width')),int(m.get('Height')))!=canvas.size():raise ValueError('导出尺寸与设置不符。')
-        if m.findtext('onlyTriggersCanWinLevel')!='false' or len(m.find('TriggerList')):raise ValueError('导出战役与无触发器终点模式不符。')
+        if m.findtext('onlyTriggersCanWinLevel')!='false':raise ValueError('导出战役的终点模式不符。')
+        events[name]=script_export.verify(file,m)
+        if script_export.enabled():
+            from . import event_codec
+            scripts.setdefault(v['data'],{})[file.stem]=dict(
+                events[name], triggers=event_codec.read(m))
         if m.findtext('heroSpawnMode')!=mission.SPAWN_MODE:raise ValueError('出生模式错误。')
         pts=v['routes'][0]['points']
         items=[(z.findtext('type'),int(z.findtext('variation')),int(z.findtext('position/c')),int(z.findtext('position/r'))) for z in m.find('DoodadList')]
         reports[name]=mission.check(hills.extract(file),dict(start=pts[0],goal=pts[-1]),items,theme)
         actual[name]=m.findtext('weatherType')
         if spec.weather!='auto' and m.findtext('weatherType')!=spec.weather:raise ValueError('导出天气与设置不符。')
-    settings=dict(spec.describe(),actual=actual,mission=reports)
+    # A section may share a single downloadable record across several BFCs.
+    # Keep native triggers distinct from combat pacing annotations.
+    for record,versions in scripts.items():
+        path=(root/record).resolve()
+        if not path.is_relative_to(folder.resolve()) or path.suffix!='.json':
+            raise ValueError('导出记录路径无效。')
+        hills.write(path,dict(read(path),scripts=versions))
+    settings=dict(spec.describe(),actual=actual,mission=reports,events=events)
     hills.write(folder/'canvas.json',settings)
     return describe(group,settings)

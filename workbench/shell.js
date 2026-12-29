@@ -74,12 +74,23 @@ document.body.insertAdjacentHTML('afterbegin',`
               <button type="button" id="remix" title="保持地形，预览下一个布置编号"><i data-icon="shuffle"></i>同图换布置</button>
             </div>
           </div>
-          <div>
-            <div class="label" id="quantity">生成数量<span id="range"></span></div>
-            <div class="row choices" role="group" aria-labelledby="quantity" id="count">
-              <button type="button" data-value="1">1 张</button>
-              <button type="button" data-value="4">4 张</button>
-              <button type="button" data-value="12">12 张</button>
+          <div id="batchSettings">
+            <div>
+              <div class="label" id="quantity"><span>生成数量</span><span id="range"></span></div>
+              <div class="row choices" role="group" aria-label="生成数量" id="count">
+                <button type="button" data-value="1">1 张</button>
+                <button type="button" data-value="4">4 张</button>
+                <button type="button" data-value="12">12 张</button>
+              </div>
+            </div>
+            <div>
+              <label for="eventMode">触发器（实验）</label>
+              <select id="eventMode" title="保存时按实际关卡检查。不合适时不添加触发器。">
+                <option value="off">关闭</option>
+                <option value="guide">终点指路</option>
+                <option value="boss">BOSS 登场</option>
+                <option value="trap">脚下塌陷</option>
+              </select>
             </div>
           </div>
         </div></fieldset>
@@ -151,10 +162,11 @@ document.body.insertAdjacentHTML('afterbegin',`
         <button id="weapon" title="WallOfGuns (W)"><i class="sprite"></i><span data-term="WallOfGuns">WallOfGuns</span><i class="switch"></i><kbd>W</kbd></button>
         <button id="reward" title="切换机甲奖励 (M)"><i class="sprite"></i><span>机甲奖励</span><i class="switch"></i><kbd>M</kbd></button>
       </div>
+      <button id="eventResult" hidden><span></span></button>
       <div id="files">
         <a id="png" download title="保存完整渲染图"><i data-icon="photo"></i>PNG</a>
         <a id="record" download title="保存布置记录 .scene.json" aria-label="保存布置记录"><i data-icon="code"></i><span>记录</span></a>
-        <a id="bfc" download title="导出当前预览对应的单关 BFC，无触发器"><i data-icon="download"></i>导出 BFC</a>
+        <a id="bfc" download title="导出当前预览对应的单关 BFC"><i data-icon="download"></i>导出 BFC</a>
       </div>
     </div>
   </section>
@@ -216,7 +228,8 @@ document.body.insertAdjacentHTML('afterbegin',`
   <p>「画路线」支持连笔或逐点绘制，可拖动节点或按 Ctrl+Z 撤销。首尾标记为出生点和目标，竖梯附近会就近留出落脚处。按 P 查看实际铺设的路线，按 1 查看寻路器找到的走法。</p>
   <p>调整设置后，点「生成此图」保存。改变地图尺寸会按比例移动手绘节点。天气写入导出文件，结构图不模拟游戏光照。开启自动换种时，成图后再点生成会换新种子。手动输入种子会固定它。</p>
   <p>按 Esc 看历史图，点「返回草稿」接着改。「沿用当前图」载入历史图的参数，「同图换布置」保留地形并重排物件和敌人。按 Home 回到最新地图。</p>
-  <p>生成结果自动保存在历史记录里。导出的 BFC 供编辑器继续制作，不含胜利或撤离触发器。路线与射界为静态估计。</p>
+  <p>触发器（实验）在保存时按每张图单独判断。终点指路会提示反向或折返等路线的终点，BOSS 登场会在接近已有小 Boss 时移镜，脚下塌陷会在踩入指定区域时破坏地形。条件不符时保留原图。点击成图下方的触发器状态查看说明。</p>
+  <p>生成结果自动保存在历史记录里。导出的 BFC 供编辑器继续制作，不含胜利或撤离触发器。路线与射界为静态估计，预览不会执行触发器。</p>
 </dialog>
 <dialog id="terms" aria-labelledby="terms-title">
   <div class="row"><i data-icon="lang"></i><h2 id="terms-title">术语设置</h2><div class="grow"></div><button id="cancelTerms" aria-label="关闭">×</button></div>

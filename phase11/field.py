@@ -39,7 +39,7 @@ def write(p,obj):
     p.write_text(json.dumps(local.plain(obj),ensure_ascii=False,separators=(',',':')),'utf8')
 def store(folder,key,d,o,a):
     path=folder/(key+'.bfc')
-    local.create_file(path,d['level'],d['theme'],d['seed'],a,o,environment=d.get('environment'))
+    local.create_file(path,d['level'],d['theme'],d['seed'],a,o,environment=d.get('environment'),plan=d['p'])
     meta=dict(sha=sha(path.read_bytes()),grid=sha(a.tobytes()),start=d['p']['start'],goal=d['p']['goal'],objects=o,anchors=d['p']['sketch'],seed=d['seed'],theme=d['theme'])
     write(path.with_suffix('.input.json'),meta)
     return path

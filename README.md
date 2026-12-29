@@ -1,8 +1,10 @@
 # BroGen · Broforce Map Generator
 
-[下载结构模型版 · Windows x64](https://github.com/Airmongsity/Broforce-Map-Generator/releases/download/v0.3.0-rc.1/BroGen-Structure-0.3.0-rc.1-win-x64.zip) · [发行说明和 SHA-256](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.3.0-rc.1) · [旧版 PCG](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.2.0-rc.4) · [构建桌面版](desktop/BUILD.md) · [MITNC-1.0](LICENSE)
+[下载结构模型版 · Windows x64](https://github.com/Airmongsity/Broforce-Map-Generator/releases/download/v0.3.0/BroGen-Structure-0.3.0-win-x64.zip) · [发行说明和 SHA-256](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.3.0) · [旧版 PCG](https://github.com/Airmongsity/Broforce-Map-Generator/releases/tag/v0.2.0-rc.4) · [构建桌面版](desktop/BUILD.md) · [MITNC-1.0](LICENSE)
 
-**给一条路线，让 BroGen 围着它造一关。** 也可以只选种子，让程序安排路线。生成结果包含前景、背景、敌人和物件，保存为可以在游戏编辑器中继续修改的单关 `.bfc` 战役。
+BroGen 是一个在本机运行的 Broforce 地图生成器。程序按随机种子或手绘路线生成前后景地形，布置敌人、检查点和装饰，最后导出一个可以在游戏编辑器中继续修改的单关 `.bfc` 战役。
+
+**0.3.0** 使用结构模型改绘地形，另有三种[实验性触发器](#关卡触发器)。Windows 便携包已包含模型和 CPU 推断所需的运行时。整包解压后启动 `BroGen.exe`，生成的关卡保存在程序旁的 `Levels` 目录。旧版 PCG 仍可单独下载。
 
 Generate original Broforce maps offline from a seed or a hand-drawn route. Extract the Windows x64 ZIP, run `BroGen.exe`, and find your maps in the adjacent `Levels` folder. The app has a Chinese interface and includes the model weights, CPU runtime and schematic preview. The game and its artwork are not included.
 
@@ -10,7 +12,7 @@ Generate original Broforce maps offline from a seed or a hand-drawn route. Extra
 
 ![城市 729049470 的离线预览。路线从左侧地表进入下层，经右侧建筑回到街道。](docs/city-729049470.png)
 
-这是 **0.3.0 RC1 结构模型版** 的实际离线预览。用城市主题、夜晚、100 × 60、随机地表、标准兵力、布置 0，锁定种子 `729049470`。点「画路线」，从左下角的零坐标起按顺序落点。
+图中用的是结构模型版的离线预览。用城市主题、夜晚、100 × 60、随机地表、标准兵力、布置 0，锁定种子 `729049470`。点「画路线」，从左下角的零坐标起按顺序落点。
 
 ```text
 (8,30) → (33,30) → (36,27) → (36,16) → (52,15) → (59,17) → (60,31) → (85,31)
@@ -29,6 +31,24 @@ Generate original Broforce maps offline from a seed or a hand-drawn route. Extra
 桌面包用 CPU 运行 ONNX 模型，不需要独显、付费 API 或单独下载权重。第一次生成需要加载模型。喜欢旧版生成速度或风格时，可从上方链接下载旧版 PCG，两个版本分别解压即可。跨版本或更换推断后端后，同一种子可能产生不同的地图。请保存喜欢的 BFC。
 
 **支持范围**　森林、丛林、沙漠、城市、地狱和燃烧丛林。宽 64–384 格，高 40–256 格，默认 100 × 60。山地通路由程序规划，其他结构可手绘。预览图用简化图形显示地形，不模拟夜间光照。
+
+## 关卡触发器
+
+「生成设置」里的「触发器（实验）」默认关闭。开启后，每张地图只尝试所选的一种。找不到合适的位置时，程序照常保存关卡，保留空的 `TriggerList`。点击成图下方的「已添加」或「未添加」可以查看说明。开启此功能时，导出的 JSON 记录在 `scripts` 下按文件名列出触发范围和动作。预览画的是触发前的地图。
+
+| 选项 | 生效条件与动作 |
+| --- | --- |
+| 终点指路 | 终点在视野外，且行进方向反常、路线有明显折返，或另一层的出口容易被错过时，开局用 `CameraMove` 展示终点。距离近时可拉远同时看到起点和终点。 |
+| BOSS 登场 | 关卡中已有合适的 `Miniboss`，并能在接近它的楼层找到触发区时，镜头移向该单位的初始位置，停留两秒。此项只处理已有的 Miniboss，地狱主题的 HellEnemy 不在此列。 |
+| 脚下塌陷 | 在下方有落脚面和出路的地段，用 `Collapse` 撤掉一段地面。没有镜头预告。玩家可能跳过缺口。 |
+
+![城市 31007，青线表示静态寻路找到的一条无破坏路线](docs/route-31007.png)
+
+图中是桌面版用城市主题、随机地表、标准兵力、100 × 60、布置 0、种子 `31007` 生成的地图。角色出生在 (22,15)，向右走可以爬到上层，终点却在 (6,45)。如果只拍右边的梯子，玩家仍然不知道上楼以后该往哪边走。选终点指路时，镜头先带到左上方的旗，再转向回程经过的楼层。青线是静态寻路的结果，游戏里不会显示。
+
+另外两例也可以用相同的尺寸、兵力和布置复现。森林 `31018` 选 BOSS 登场，接近终点前的短桥时镜头会移向直升机。城市 `31003` 选择指路会保留原图，选择脚下塌陷则在第 40 至 42 列设置触发区（坐标从 0 算起）。以上示例使用 Windows 便携包的 CPU 后端。
+
+同图换布置保留前后景，根据新的物件和选项重新判断是否生成触发器。指路和登场只控制镜头，关卡仍按终点旗和守卫的规则结束。移镜期间敌人可能继续活动。玩家提前打穿地形、绕路或多人分开行动时，触发时机和实际效果需要进游戏检查。
 
 ## Windows 桌面版
 
@@ -108,12 +128,23 @@ $env:BFC_RENDER_DIR = 'D:\Tools\BfcRender'
 - [fixtures.npz](brogen/models/fixtures.npz) 保存灯具和广告牌的决策树及间距统计。四份新增参数合计约 4 MiB，均随仓库和桌面包提供。
 - 仓库提供生成器和推断权重。历史实验、完整训练流水线、原始关卡和游戏素材不随包提供。
 
+## 本次里程碑
+
+程序可以根据地形算出一条通路。要用镜头指路，还得考虑玩家在这里已经能看到什么。
+
+早期实验会为一些通往笼子或补给的梯子安排指路镜头。复查 14 张带提示的生成图，避开推荐梯段后，有 5 张在静态寻路中仍然能以相同代价到达终点。其中一张在镜头启动前已经能看到梯口和笼子。给这条支路加镜头，反而会中断正在向前走的玩家。
+
+这次把镜头的用途分开处理。终点提示看的是整关的方向。BOSS 登场还要看玩家进入了哪一层。桥面和地下通路在相同的横坐标处重叠，走下层的玩家可能根本不会遇到桥上的敌人。只检查横坐标就会让两边都触发。
+
+目前的结构模型参与地形改绘。触发器由程序根据成图、物件和可走的路线安排。工作台可以检查两层地形、起终点和动作是否写回了 BFC，关卡的节奏、路线取舍和任务设计仍留给制图者。
+
 ## 从哪里读代码
 
 - brogen/backend.py 提供 preview、create 和 catalog，工作台和脚本共用这些入口。brogen/remix.py 负责读取选中版本、锁定双层地形并重新布置。
 - brogen/models 与各模块的参数文件提供离线推断所需的权重和经验分布。brogen/trusses.py 与 brogen/ridgeline.py 处理支架和跨楼连接。brogen/encounters.py 结合主题与可用位置布置单位。
 - phase5 到 phase11 是保留原模块路径的运行库，包含地形、动作、物件、路线和布局算法。只需从项目根目录启动一个工作台。
 - portable_bfc.py、phase6/campaign.py 写出一张新的单关战役。portable_render.py 读取导出结果并绘图。workbench 和 phase11/index.html 提供本机界面。
+- [script_export.py](brogen/script_export.py) 在生成战役时写入事件，[event_codec.py](brogen/event_codec.py) 读回并校验动作。
 - smoke.py 在临时目录执行预览、导出和记录重开，可用作修改代码后的快速检查。
 
 ## 许可和数据

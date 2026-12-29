@@ -78,6 +78,7 @@ function range(){
   const start=$('seed').valueAsNumber,n=+choice.count
   $('seed').max=2147483648-n
   $('range').textContent=n>1&&Number.isInteger(start)?start+' – '+(start+n-1):''
+  $('range').title=$('range').textContent
 }
 function choose(id,value){
   choice[id]=String(value)
@@ -121,6 +122,18 @@ const weatherName=value=>weatherNames[value]||value||'自动'
 const weatherTitle=v=>weatherName(v.actualWeather||v.weather)
 $('weather').replaceChildren(...extent.weathers.map(code=>new Option(weatherName(code),code)))
 $('weather').onchange=()=>revise({keep:true})
+const eventMode=$('eventMode'),eventResult=$('eventResult')
+const eventNames=Object.fromEntries(Array.from(eventMode.options,o=>[o.value,o.textContent]))
+eventMode.onchange=()=>revise({keep:true})
+eventResult.onclick=()=>note(eventResult.title)
+function showEvent(event){
+  const name=eventNames[event?.mode],added=event?.status==='added'
+  eventResult.hidden=!name||(!added&&event.status!=='skipped')
+  eventResult.dataset.status=event?.status||''
+  const label=eventResult.hidden?'':name+' · '+(added?'已添加':'未添加')
+  eventResult.firstElementChild.textContent=label
+  eventResult.title=[label,event?.reason].filter(Boolean).join('。')
+}
 $('unlockSize').onclick=()=>{revise();$('width').focus()}
 let fixed=false,pending=false,revision=0,previewTimer,waiting=null,fetching=false
 const planning=()=>!$('blueprint').hidden
@@ -130,6 +143,7 @@ function params(){
   q.width=$('width').valueAsNumber
   q.height=$('height').valueAsNumber
   q.weather=$('weather').value
+  q.eventMode=eventMode.value
   if(extension?.canSketch?.(q.kind)!==false){
     const points=planner.sketch
     if(points)q.sketch=points
@@ -264,6 +278,7 @@ function syncForm(v,kind=v.kind){
   $('width').value=v.w??100
   $('height').value=v.h??60
   $('weather').value=extent.weathers.includes(v.weather)?v.weather:'auto'
+  eventMode.value=Object.hasOwn(eventNames,v.event?.mode)?v.event.mode:'off'
   planner.setSketch(v.sketch)
   $('variant').value=v.edition
   choose('theme',v.theme)
@@ -426,6 +441,7 @@ function endpointInfo(v){
 }
 function show(){
   const v=current(),human=!v.file,e=pair()
+  showEvent(v.event)
   $('empty').hidden=true
   canvas.hidden=false
   $('terrain').src=v.png
@@ -851,8 +867,13 @@ $('form').onsubmit=async e=>{
     }
     pending=false
     frozen=draftTicket=null
-    if(window.broDesktop)note((q.source?'已保留地形。':'')+'已写入 Levels · '+(g.entries.length===1?base.levelName:g.entries.length+' 张地图'))
-    else note((q.source?'原地形已保留。':'')+'已保存 '+g.entries.length+' 张地图'+(!planning()?'，点「全部地图」查看最新。':compare?'，可在布置菜单中对照。':q.sketch?'，按 P 查看手绘路线。':'。'))
+    let msg=window.broDesktop?(q.source?'已保留地形。':'')+'已写入 Levels · '+(g.entries.length===1?base.levelName:g.entries.length+' 张地图')
+      :(q.source?'原地形已保留。':'')+'已保存 '+g.entries.length+' 张地图'+(!planning()?'，点「全部地图」查看最新。':compare?'，可在布置菜单中对照。':q.sketch?'，按 P 查看手绘路线。':'。')
+    if(q.eventMode!=='off'){
+      const hits=g.entries.filter(e=>e.new.event?.status==='added').length
+      msg+='　'+eventNames[q.eventMode]+(g.entries.length>1?'已添加 '+hits+' / '+g.entries.length:hits?'已添加':'未添加。'+(base.event?.reason||''))
+    }
+    note(msg)
   }catch(err){
     pending=true
     note(err.message,true)

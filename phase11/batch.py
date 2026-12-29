@@ -116,7 +116,9 @@ def readback(path,d,o,expected,via,kind,target):
     """Reconstruct terrain, occupancy, actors and route evidence from disk."""
     a=extract(path)
     m,=bfc.levels(bfc.load(path))
-    assert m.findtext('theme')==d['theme'] and len(m.find('TriggerList'))==0
+    from brogen import script_export
+    assert m.findtext('theme')==d['theme']
+    script_export.verify(path,m)
     from brogen.canvas import resolve_weather
     env=dict(d.get('environment',{}),weatherType=resolve_weather(d['theme'],d.get('environment')))
     assert all(m.findtext(k)==v for k,v in env.items())

@@ -26,10 +26,10 @@ The build copies only the required ONNX Runtime CPU bindings and notices from th
 
 ## Verify the portable archive
 
-Run this check on a trusted build. The script verifies the full manifest, unpacks to a temporary folder and runs the bundled Python with a clean environment. It generates the eight-point City example, checks the exported BFC, then changes the object layout and compares both terrain layers.
+Run this check on a trusted build. The script verifies the full manifest, unpacks to a temporary folder and runs the bundled Python with a clean environment. It generates the eight-point City example, checks the exported BFC, then changes the object layout and compares both terrain layers. It also generates City 31007 with and without a camera, checks the target against the exported flag, reopens a legacy record and switches off the camera during a remix.
 
 ~~~powershell
-& $python -I -B -X utf8 desktop/verify_package.py desktop/BroGen-Structure-0.3.0-rc.1-win-x64.zip
+& $python -I -B -X utf8 desktop/verify_package.py desktop/BroGen-Structure-0.3.0-win-x64.zip
 ~~~
 
 ## Quick check

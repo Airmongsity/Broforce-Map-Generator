@@ -9,7 +9,7 @@ def emit(folder,d,tag,items,m,variant):
     dest=folder/(id+'.bfc');a=d['a'];theme=d['theme']
     if 'walk' in d['p'] and not replay(screen(d,items),d['p']['start'],d['p']['goal'],d['p']['walk']):
         raise ValueError('该布置挡住手绘路线，请调整布置编号。')
-    create_file(dest,d['level'],theme,d['seed'],a,items)
+    create_file(dest,d['level'],theme,d['seed'],a,items,plan=d['p'])
     v=dict(id=id,kind=d['kind'],theme=theme,seed=d['seed'],edition=d['edition'],mode=d['mode'],baseline=d['key'],
         level=d['level'],codec_sha=sha(file_for(theme).read_bytes()),version=tag,objects=items,plan=d['p'],
         sha=sha(a.tobytes()),src=sha(dest.read_bytes()),paths=d['walks'],stats=variant['stats'],experiment=m,repairs=d['repairs'],original_sha=d['original_sha'])

@@ -8,10 +8,10 @@ using System.Windows.Forms;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 
-[assembly: System.Reflection.AssemblyTitle("BroGen Structure 0.3.0 RC1")]
-[assembly: System.Reflection.AssemblyProduct("BroGen Structure 0.3.0 RC1")]
-[assembly: System.Reflection.AssemblyVersion("0.3.0.1")]
-[assembly: System.Reflection.AssemblyInformationalVersion("Structure 0.3.0 RC1")]
+[assembly: System.Reflection.AssemblyTitle("BroGen Structure 0.3.0")]
+[assembly: System.Reflection.AssemblyProduct("BroGen Structure 0.3.0")]
+[assembly: System.Reflection.AssemblyVersion("0.3.0.2")]
+[assembly: System.Reflection.AssemblyInformationalVersion("Structure 0.3.0")]
 
 namespace BroGen {
     static class Program {
@@ -36,7 +36,7 @@ namespace BroGen {
         FileStream instance;
 
         public Studio() {
-            Text = "BroGen   ·   Broforce 地图生成器    Structure 0.3.0 RC1";
+            Text = "BroGen   ·   Broforce 地图生成器    Structure 0.3.0";
             Icon = Icon.ExtractAssociatedIcon(Path.Combine(home, "BroGen.exe"));
             StartPosition = FormStartPosition.CenterScreen;
             MinimumSize = new Size(880, 610);
